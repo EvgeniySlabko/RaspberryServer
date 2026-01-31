@@ -1,0 +1,16 @@
+---
+description: All code must be in English
+alwaysApply: true
+---
+
+# Code in English
+
+All code in this project must be in English:
+
+- **Identifiers**: variable names, function names, class names, constants
+- **Comments**: all comments and documentation
+- **Log messages**: strings in logging (e.g. `logger.LogInformation("...")`)
+- **UI strings in code**: labels, placeholders, error messages in source (e.g. `"Failed to connect"`)
+- **API contracts**: command names, JSON keys, error responses (e.g. `{ "command": "forward" }`)
+
+User-facing text that comes from translations or CMS may be in other languages; the source of truth in the codebase is English.
