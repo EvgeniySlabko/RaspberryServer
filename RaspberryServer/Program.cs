@@ -7,7 +7,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Logging.AddConsole();
 
 builder.Services.AddOpenApi();
+builder.Services.AddSingleton<ICaptureService, CaptureService>();
 builder.Services.AddSingleton<IVideoStreamService, VideoStreamService>();
+builder.Services.AddHostedService<CaptureWarmupHostedService>();
 if (builder.Configuration.GetValue("Ngrok:Enabled", true))
     builder.Services.AddHostedService<NgrokHostedService>();
 

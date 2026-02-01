@@ -1,7 +1,6 @@
 using System.Diagnostics;
-using System.Net.Http.Json;
 
-namespace RaspberryServer;
+namespace RaspberryServer.Services;
 
 public class NgrokHostedService(
     IConfiguration config,
