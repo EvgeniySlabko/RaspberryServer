@@ -1,3 +1,5 @@
+using OpenCvSharp;
+
 namespace RaspberryServer.Services;
 
 /// <summary>
@@ -20,14 +22,8 @@ public class CaptureWarmupHostedService(
 
     private void OnApplicationStarted()
     {
-        try
-        {
-            captureService.GetCapture();
-            logger.LogInformation("Capture service warmed up");
-        }
-        catch (InvalidOperationException ex)
-        {
-            logger.LogWarning(ex, "Camera is not available; capture will initialize when first client connects");
-        }
+        var mat = new Mat();
+        captureService.ReadFrame(mat);
+        logger.LogInformation("Capture service warmed up");
     }
 }

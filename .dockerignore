@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+**/out/
+**/node_modules/
+**/.git/
+**/.vs/
+**/.idea/
+client/build/
+RaspberryServer/wwwroot/
+**/*.user
+**/launchSettings.json
+**/ngrok-win.exe
+Dockerfile*
+docker-compose*
+.dockerignore

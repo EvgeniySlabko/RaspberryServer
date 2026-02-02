@@ -1,3 +1,5 @@
+# Docker Compose env (NGROK_AUTHTOKEN)
+/.env
 _old/
 src/SharedAssemblyVersionInfo.cs
 *.nupkg

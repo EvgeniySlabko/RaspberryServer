@@ -18,11 +18,7 @@ public class NgrokHostedService(
 
     public Task StopAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            _ngrokProcess?.Kill(entireProcessTree: true);
-        }
-        catch { }
+        _ngrokProcess?.Kill(entireProcessTree: true);
         return Task.CompletedTask;
     }
 
@@ -51,6 +47,7 @@ public class NgrokHostedService(
         _ngrokProcess = Process.Start(startInfo);
         var apiUrl = config["Ngrok:ApiUrl"];
         using var http = new HttpClient();
+        await Task.Delay(4000);
         http.Timeout = TimeSpan.FromSeconds(5);
         var response = await http.GetFromJsonAsync<NgrokTunnelsResponse>(apiUrl);
         var publicUrl = response?.Tunnels.First().PublicUrl;

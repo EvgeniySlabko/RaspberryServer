@@ -7,19 +7,19 @@ namespace RaspberryServer.Services;
 /// <summary>
 /// Streams MJPEG from the camera. Capture starts only when at least one subscriber is connected
 /// and stops when the last subscriber disconnects (lazy capture).
+/// Uses ICaptureService.ReadFrame(Mat) for thread-safe frame reading.
 /// </summary>
 public class VideoStreamService(
     ICaptureService captureService,
+    ICameraSettingsService settingsService,
     ILogger<VideoStreamService> logger) : IVideoStreamService
 {
-    private static readonly int JpegQuality = 20;
-
     private static readonly byte[] FramePrefix =
         "\r\n--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "u8.ToArray();
     private static readonly byte[] CrLfCrLf = "\r\n\r\n"u8.ToArray();
 
     private readonly ConcurrentDictionary<Stream, StreamSubscriber> _subscribers = new();
-    private readonly object _captureLock = new();
+    private readonly Lock _captureLock = new();
     private Task? _captureTask;
     private CancellationTokenSource? _captureCts;
 
@@ -92,39 +92,41 @@ public class VideoStreamService(
 
     private async Task ProcessVideoFrame(CancellationToken stopToken)
     {
-        using var mat = new Mat();
         while (!stopToken.IsCancellationRequested)
         {
             await Task.Delay(33, stopToken);
-            var capture = captureService.GetCapture();
-            if (capture is null)
-                continue;
-                
+
             if (_subscribers.IsEmpty)
                 break;
-
-            var copy = _subscribers.Values.ToList();
-
-            byte[]? jpeg = null;
-            if (capture.Read(mat) && !mat.Empty())
-                Cv2.ImEncode(".jpg", mat, out jpeg, [(int)ImwriteFlags.JpegQuality, JpegQuality]);
+            
+            using var mat = new Mat();
+            if (!captureService.ReadFrame(mat) || mat.Empty())
+                continue;
+            var quality = settingsService.GetSettings().Quality;
+            Cv2.ImEncode(".jpg", mat, out var jpeg, [(int)ImwriteFlags.JpegQuality, quality]);
 
             if (jpeg is not { Length: > 0 })
+                continue;
+         
+            await DistributeFramesToSubscribers(jpeg);
+        }
+    }
+
+    private async Task DistributeFramesToSubscribers(byte[] jpeg)
+    {
+        var writeTasks = new List<Task>();
+        foreach (var sub in _subscribers.Values.ToList())
+        {
+            if (sub.CancellationToken.IsCancellationRequested)
             {
+                RemoveSubscriber(sub);
                 continue;
             }
-
-            foreach (var sub in copy)
-            {
-                if (sub.CancellationToken.IsCancellationRequested)
-                {
-                    RemoveSubscriber(sub);
-                    continue;
-                }
-
-                await WriteFrameToStream(sub, jpeg);
-            }
+                
+            writeTasks.Add(WriteFrameToStream(sub, jpeg));
         }
+            
+        await Task.WhenAll(writeTasks);
     }
 
     private async Task WriteFrameToStream(StreamSubscriber sub, byte[] jpeg)

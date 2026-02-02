@@ -13,81 +13,56 @@ public sealed class CaptureService : ICaptureService, IDisposable
     private static readonly int FrameHeight = 480;
     private static readonly TimeSpan ReconnectCheckInterval = TimeSpan.FromSeconds(5);
 
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
     private VideoCapture? _capture;
-    private readonly CancellationTokenSource _reconnectCts = new();
-    private readonly Task _reconnectTask;
-
-    public CaptureService()
-    {
-        _reconnectTask = ReconnectLoopAsync(_reconnectCts.Token);
-    }
-
-    public VideoCapture? GetCapture()
+    private VideoCapture? GetCapture()
     {
         lock (_lock)
         {
             if (_capture != null && _capture.IsOpened())
                 return _capture;
 
-            _capture?.Dispose();
-            _capture = new VideoCapture(CameraIndex);
-            if (!_capture.IsOpened())
+            var capture = new VideoCapture(CameraIndex);
+            if (!capture.IsOpened())
             {
-                _capture.Dispose();
-                _capture = null;
+                capture.Dispose();
                 return null;
             }
 
-            _capture.Set(VideoCaptureProperties.FrameWidth, FrameWidth);
-            _capture.Set(VideoCaptureProperties.FrameHeight, FrameHeight);
+            capture.Set(VideoCaptureProperties.FrameWidth, FrameWidth);
+            capture.Set(VideoCaptureProperties.FrameHeight, FrameHeight);
+            _capture = capture;
             return _capture;
         }
     }
 
-    private async Task ReconnectLoopAsync(CancellationToken ct)
+    public bool ReadFrame(Mat mat)
     {
-        while (!ct.IsCancellationRequested)
+        var capture = GetCapture();
+        lock (_lock)
         {
-            try
-            {
-                await Task.Delay(ReconnectCheckInterval, ct);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
-
-            VideoCapture? capture;
-            lock (_lock)
-            {
-                capture = _capture;
-            }
-
             if (capture == null)
-                continue;
+                return false;
+            var result = capture.Read(mat);
+            if (result && !mat.Empty()) 
+                return true;
+            DisposeCapture();
+            return false;
 
-            using var mat = new Mat();
-            if (capture.Read(mat)) 
-                continue;
-            lock (_lock)
-            {
-                if (_capture != capture) 
-                    continue;
-                _capture.Dispose();
-                _capture = null;
-            }
         }
     }
 
-    public void Dispose()
+    private void DisposeCapture()
     {
-        _reconnectCts.Cancel();
-        _reconnectCts.Dispose();
         lock (_lock)
         {
             _capture?.Dispose();
             _capture = null;
         }
+    }
+    
+    public void Dispose()
+    {
+        DisposeCapture();
     }
 }

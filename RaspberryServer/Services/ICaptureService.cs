@@ -5,9 +5,8 @@ namespace RaspberryServer.Services;
 public interface ICaptureService
 {
     /// <summary>
-    /// Returns the shared VideoCapture instance. Connects to the camera on first call.
-    /// Returns null if the camera is unavailable. Caller must not dispose the returned instance.
-    /// Thread-safe.
+    /// Reads a frame into the given Mat. Must be used instead of capture.Read() so all reads are serialized (VideoCapture is not thread-safe).
+    /// Returns false if capture is null or read failed.
     /// </summary>
-    VideoCapture? GetCapture();
+    bool ReadFrame(Mat mat);
 }
