@@ -22,7 +22,7 @@ public class VideoStreamService(
     private readonly Lock _captureLock = new();
     private Task? _captureTask;
     private CancellationTokenSource? _captureCts;
-
+    private int Fps => settingsService.Fps is > 0 and <= 120 ? settingsService.Fps : 20;
     public async Task StreamMjpegAsync(Stream outputStream, CancellationToken cancellationToken = default)
     {
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -94,7 +94,7 @@ public class VideoStreamService(
     {
         while (!stopToken.IsCancellationRequested)
         {
-            await Task.Delay(33, stopToken);
+            await Task.Delay(1000 / Fps, stopToken);
 
             if (_subscribers.IsEmpty)
                 break;
@@ -102,7 +102,7 @@ public class VideoStreamService(
             using var mat = new Mat();
             if (!captureService.ReadFrame(mat) || mat.Empty())
                 continue;
-            var quality = settingsService.GetSettings().Quality;
+            var quality = settingsService.Quality;
             Cv2.ImEncode(".jpg", mat, out var jpeg, [(int)ImwriteFlags.JpegQuality, quality]);
 
             if (jpeg is not { Length: > 0 })

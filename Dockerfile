@@ -1,6 +1,12 @@
 FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
 WORKDIR /src
 
+ARG REACT_APP_USE_STATIC_API_URL=true
+ARG REACT_APP_API_URL=http://localhost:5028
+
+ENV REACT_APP_USE_STATIC_API_URL=$REACT_APP_USE_STATIC_API_URL
+ENV REACT_APP_API_URL=$REACT_APP_API_URL
+
 RUN apt-get update && apt-get install -y --no-install-recommends curl \
     && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \

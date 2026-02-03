@@ -1,0 +1,15 @@
+---
+description: Pet project — keep code minimal, no extra checks
+alwaysApply: true
+---
+
+# Pet project style
+
+This is a **pet project**. Keep code minimal:
+
+- **Do not add** extra validations, null checks, or defensive checks unless strictly necessary for correctness.
+- **Do not add** try-catch / try-finally unless the user explicitly asks for error handling.
+- **Do not add** comments or docs "for safety" or "best practice" that the user did not request.
+- Prefer direct, short code over "robust" or "enterprise" patterns.
+
+When in doubt, write less.

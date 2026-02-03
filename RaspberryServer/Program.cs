@@ -1,11 +1,9 @@
+using Microsoft.AspNetCore.Mvc;
 using RaspberryServer;
+using RaspberryServer.Options;
 using RaspberryServer.Services;
 
 var builder = WebApplication.CreateBuilder(args);
-
-var port = builder.Configuration.GetValue("Ngrok:LocalPort", 5028);
-if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")))
-    builder.WebHost.UseUrls($"http://*:{port}");
 
 builder.Logging.AddConsole();
 
@@ -20,12 +18,12 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddOpenApi();
+builder.Services.Configure<CameraOptions>(builder.Configuration.GetSection(CameraOptions.SectionName));
 builder.Services.AddSingleton<ICaptureService, CaptureService>();
 builder.Services.AddSingleton<ICameraSettingsService, CameraSettingsService>();
 builder.Services.AddSingleton<IVideoStreamService, VideoStreamService>();
 builder.Services.AddHostedService<CaptureWarmupHostedService>();
-if (builder.Configuration.GetValue("Ngrok:Enabled", true))
-    builder.Services.AddHostedService<NgrokHostedService>();
+builder.Services.AddHostedService<NgrokHostedService>();
 
 var app = builder.Build();
 
@@ -42,14 +40,10 @@ app.MapGet("/", () => Results.Redirect("/index.html"));
 app.MapGet("/stream/video", (IVideoStreamService video) => new MjpegStreamResult(video));
 
 app.MapGet("/camera/settings", (ICameraSettingsService settings) => Results.Ok(settings.GetSettings()));
-app.MapPut("/camera/settings", async (HttpContext context, ICameraSettingsService settings) =>
+app.MapPut("/camera/settings", ([FromBody] SetCameraSettingsRequest request, ICameraSettingsService cameraSettingsService) =>
 {
-    var body = await context.Request.ReadFromJsonAsync<CameraSettingsRequest>(context.RequestAborted);
-    if (body == null)
-        return Results.BadRequest();
-    var quality = Math.Clamp(body.Quality, 1, 100);
-    settings.SetQuality(quality);
-    return Results.Ok(settings.GetSettings());
+    cameraSettingsService.SetCameraSettings(request);
+    return Results.Ok(cameraSettingsService.GetSettings());
 });
 
 app.Map("/ws", (IApplicationBuilder branch) =>

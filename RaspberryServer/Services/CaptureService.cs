@@ -6,15 +6,11 @@ namespace RaspberryServer.Services;
 /// Singleton service that connects to the webcam on first use and provides VideoCapture via GetCapture().
 /// Runs a background loop that checks connection and reinitializes the camera if it was lost. Thread-safe.
 /// </summary>
-public sealed class CaptureService : ICaptureService, IDisposable
+public sealed class CaptureService(ICameraSettingsService settingsService) : ICaptureService, IDisposable
 {
-    private static readonly int CameraIndex = 1;
-    private static readonly int FrameWidth = 640;
-    private static readonly int FrameHeight = 480;
-    private static readonly TimeSpan ReconnectCheckInterval = TimeSpan.FromSeconds(5);
-
     private readonly Lock _lock = new();
     private VideoCapture? _capture;
+
     private VideoCapture? GetCapture()
     {
         lock (_lock)
@@ -22,15 +18,15 @@ public sealed class CaptureService : ICaptureService, IDisposable
             if (_capture != null && _capture.IsOpened())
                 return _capture;
 
-            var capture = new VideoCapture(CameraIndex);
+            var capture = new VideoCapture(settingsService.CameraIndex);
             if (!capture.IsOpened())
             {
                 capture.Dispose();
                 return null;
             }
 
-            capture.Set(VideoCaptureProperties.FrameWidth, FrameWidth);
-            capture.Set(VideoCaptureProperties.FrameHeight, FrameHeight);
+            capture.Set(VideoCaptureProperties.FrameWidth, settingsService.FrameWidth);
+            capture.Set(VideoCaptureProperties.FrameHeight, settingsService.FrameHeight);
             _capture = capture;
             return _capture;
         }

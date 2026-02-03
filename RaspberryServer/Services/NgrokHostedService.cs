@@ -1,4 +1,5 @@
-using System.Diagnostics;
+using System.Net.Http.Json;
+using RaspberryServer;
 
 namespace RaspberryServer.Services;
 
@@ -8,49 +9,36 @@ public class NgrokHostedService(
     IHostApplicationLifetime lifetime)
     : IHostedService
 {
-    private Process? _ngrokProcess;
-
     public Task StartAsync(CancellationToken cancellationToken)
     {
+        logger.LogInformation("Registering NgrokHostedService");
         lifetime.ApplicationStarted.Register(OnApplicationStarted);
         return Task.CompletedTask;
     }
 
-    public Task StopAsync(CancellationToken cancellationToken)
-    {
-        _ngrokProcess?.Kill(entireProcessTree: true);
-        return Task.CompletedTask;
-    }
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     private void OnApplicationStarted()
     {
-        _ = RunNgrokAndPrintUrlAsync();
+        _ = FetchAndPrintPublicUrlAsync();
     }
 
-    private async Task RunNgrokAndPrintUrlAsync()
+    private async Task FetchAndPrintPublicUrlAsync()
     {
-        var port = config.GetValue("Ngrok:LocalPort", 5028);
-        var authToken = config["Ngrok:AuthToken"];
-        var exePath = config["Ngrok:Path"];
-        
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = exePath,
-            Arguments = $"http {port}",
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            WorkingDirectory = Path.GetDirectoryName(exePath),
-        };
-        if (!string.IsNullOrEmpty(authToken))
-            startInfo.Environment["NGROK_AUTHTOKEN"] = authToken;
+        await FetchPublicUrlAsync();
+    }
 
-        _ngrokProcess = Process.Start(startInfo);
-        var apiUrl = config["Ngrok:ApiUrl"];
+    private async Task FetchPublicUrlAsync()
+    {
+        var apiUrl = config["Ngrok:Url"];
+        var tunnelsApi = $"{apiUrl}/api/tunnels";
         using var http = new HttpClient();
-        await Task.Delay(4000);
         http.Timeout = TimeSpan.FromSeconds(5);
-        var response = await http.GetFromJsonAsync<NgrokTunnelsResponse>(apiUrl);
-        var publicUrl = response?.Tunnels.First().PublicUrl;
-        logger.LogInformation("Public URL: {Url}", publicUrl);
+        await Task.Delay(2000);
+        logger.LogInformation($"Call {tunnelsApi}");
+        var response = await http.GetFromJsonAsync<NgrokTunnelsResponse>(tunnelsApi);
+        var publicUrl = response!.Tunnels.First().PublicUrl;
+        logger.LogInformation("Public URL:");
+        logger.LogInformation(publicUrl);
     }
 }

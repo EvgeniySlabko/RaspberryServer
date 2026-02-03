@@ -10,11 +10,14 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        REACT_APP_USE_STATIC_API_URL: ${REACT_APP_USE_STATIC_API_URL:-false}
     container_name: raspberryserver
     ports:
       - "5028:5028"
     environment:
-      - Ngrok__Enabled=false
+      - ASPNETCORE_URLS=http://*:5028
+      - Ngrok__Url=http://ngrok:4040
     # Camera (Linux / RPi): uncomment devices below.
     # GPIO + PWM on RPi: also add gpiomem and volumes — see docs/gpio-docker-raspberry-pi.md.
     # devices:
@@ -32,7 +35,7 @@ services:
     container_name: ngrok
     command: ["http", "app:5028"]
     environment:
-      - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN}
+     - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN}
     ports:
       - "4040:4040"
     depends_on:

@@ -12,47 +12,34 @@ import { getCameraSettings, putCameraSettings } from './api';
 
 const DRAWER_WIDTH = 240;
 const QUALITY_MIN = 1;
-const QUALITY_MAX = 100;
-const PUT_DEBOUNCE_MS = 300;
+const QUALITY_MAX = 80;
+const FPS_MIN = 1;
+const FPS_MAX = 30;
 
 export default function SettingsPanel() {
   const [open, setOpen] = useState(false);
   const [quality, setQuality] = useState(20);
-  const [putTimeout, setPutTimeout] = useState<ReturnType<typeof setTimeout> | null>(null);
+  const [fps, setFps] = useState(20);
 
-  const loadSettings = useCallback(async () => {
-    try {
-      const data = await getCameraSettings();
-      setQuality(data.quality ?? 20);
-    } catch {
-      // keep default
-    }
-  }, []);
+  const loadSettings = async () => {
+    const data = await getCameraSettings();
+    setQuality(data.quality ?? 20);
+    setFps(data.fps ?? 20);
+  };
 
   useEffect(() => {
     if (open) loadSettings();
-  }, [open, loadSettings]);
+  }, [open]);
 
-  const putQuality = useCallback((value: number) => {
-    if (putTimeout) clearTimeout(putTimeout);
-    const t = setTimeout(async () => {
-      try {
-        await putCameraSettings(value);
-      } catch {
-      }
-      setPutTimeout(null);
-    }, PUT_DEBOUNCE_MS);
-    setPutTimeout(t);
-  }, [putTimeout]);
+  const handleQualityChange = (_: unknown, value: number) => {
+    setQuality(value);
+    putCameraSettings(value, fps).then();
+  };
 
-  const handleQualityChange = useCallback(
-    (_: unknown, value: number | number[]) => {
-      const v = typeof value === 'number' ? value : value[0];
-      setQuality(v);
-      putQuality(v);
-    },
-    [putQuality]
-  );
+  const handleFpsChange = (_: unknown, value: number) => {
+    setFps(value);
+    putCameraSettings(quality, value).then();
+  };
 
   return (
     <>
@@ -86,8 +73,23 @@ export default function SettingsPanel() {
             valueLabelFormat={(v) => `${v}%`}
             onChange={handleQualityChange}
             marks={[
-              { value: QUALITY_MIN, label: '1' },
-              { value: QUALITY_MAX, label: '100' },
+              { value: QUALITY_MIN, label: QUALITY_MIN },
+              { value: QUALITY_MAX, label: QUALITY_MAX },
+            ]}
+          />
+          <Typography variant="subtitle2" color="text.secondary" pt={2}>
+            FPS
+          </Typography>
+          <Slider
+            value={fps}
+            min={FPS_MIN}
+            max={FPS_MAX}
+            valueLabelDisplay="auto"
+            valueLabelFormat={(v) => `${v}`}
+            onChange={handleFpsChange}
+            marks={[
+              { value: FPS_MIN, label: FPS_MIN },
+              { value: FPS_MAX, label: FPS_MAX },
             ]}
           />
         </Stack>
