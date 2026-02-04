@@ -11,13 +11,7 @@ import ArrowDownward from '@mui/icons-material/ArrowDownward';
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import ArrowForward from '@mui/icons-material/ArrowForward';
 import { config } from './config';
-
-const COMMANDS = {
-  forward: 'forward',
-  backward: 'backward',
-  left: 'left',
-  right: 'right',
-} as const;
+import type { Direction, MoveMessage } from './types/messages';
 
 export default function Controller({ ...props }: StackProps) {
   const wsRef = useRef<WebSocket | null>(null);
@@ -31,9 +25,10 @@ export default function Controller({ ...props }: StackProps) {
     };
   }, []);
 
-  const sendCommand = (command: string) => {
+  const sendCommand = (direction: Direction) => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify({ command }));
+      const message: MoveMessage = { type: 'move', direction };
+      wsRef.current.send(JSON.stringify(message));
     }
   };
 
@@ -45,7 +40,7 @@ export default function Controller({ ...props }: StackProps) {
             color="primary"
             size="large"
             sx={{ m: 0 }}
-            onClick={() => sendCommand(COMMANDS.forward)}
+            onClick={() => sendCommand('forward')}
             aria-label="Forward"
           >
             <ArrowUpward fontSize="large" />
@@ -54,7 +49,7 @@ export default function Controller({ ...props }: StackProps) {
             <IconButton
               color="primary"
               size="large"
-              onClick={() => sendCommand(COMMANDS.left)}
+              onClick={() => sendCommand('left')}
               aria-label="Left"
             >
               <ArrowBack fontSize="large" />
@@ -63,7 +58,7 @@ export default function Controller({ ...props }: StackProps) {
             <IconButton
               color="primary"
               size="large"
-              onClick={() => sendCommand(COMMANDS.right)}
+              onClick={() => sendCommand('right')}
               aria-label="Right"
             >
               <ArrowForward fontSize="large" />
@@ -72,7 +67,7 @@ export default function Controller({ ...props }: StackProps) {
           <IconButton
             color="primary"
             size="large"
-            onClick={() => sendCommand(COMMANDS.backward)}
+            onClick={() => sendCommand('backward')}
             aria-label="Backward"
           >
             <ArrowDownward fontSize="large" />

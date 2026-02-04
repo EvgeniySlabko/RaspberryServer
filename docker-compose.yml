@@ -18,6 +18,11 @@ services:
     environment:
       - ASPNETCORE_URLS=http://*:5028
       - Ngrok__Url=http://ngrok:4040
+      - Camera__DefaultQuality=20
+      - Camera__DefaultFps=20
+      - Camera__CameraIndex=0
+      - Camera__FrameWidth=640
+      - Camera__FrameHeight=480
     # Camera (Linux / RPi): uncomment devices below.
     # GPIO + PWM on RPi: also add gpiomem and volumes — see docs/gpio-docker-raspberry-pi.md.
     # devices:
