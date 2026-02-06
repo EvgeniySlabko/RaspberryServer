@@ -22,6 +22,7 @@ builder.Services.Configure<CameraOptions>(builder.Configuration.GetSection(Camer
 builder.Services.AddSingleton<ICaptureService, CaptureService>();
 builder.Services.AddSingleton<ICameraSettingsService, CameraSettingsService>();
 builder.Services.AddSingleton<IVideoStreamService, VideoStreamService>();
+builder.Services.AddSingleton<IL298NService, L298NService>();
 builder.Services.AddHostedService<CaptureWarmupHostedService>();
 builder.Services.AddHostedService<NgrokHostedService>();
 
@@ -58,7 +59,8 @@ app.Map("/ws", (IApplicationBuilder branch) =>
         var logger = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("WebSocket");
         var webSocket = await context.WebSockets.AcceptWebSocketAsync();
         logger.LogInformation("WebSocket connection accepted");
-        await WebSocketControlHandler.HandleAsync(webSocket, logger, context.RequestAborted);
+        var motorService = context.RequestServices.GetRequiredService<IL298NService>();
+        await WebSocketControlHandler.HandleAsync(webSocket, logger, motorService, context.RequestAborted);
     });
 });
 

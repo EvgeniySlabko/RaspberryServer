@@ -1,7 +1,7 @@
-FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:9.0 AS build
 WORKDIR /src
 
-ARG REACT_APP_USE_STATIC_API_URL=true
+ARG REACT_APP_USE_STATIC_API_URL=false
 ARG REACT_APP_API_URL=http://localhost:5028
 
 ENV REACT_APP_USE_STATIC_API_URL=$REACT_APP_USE_STATIC_API_URL
@@ -16,11 +16,11 @@ COPY RaspberryServer/ RaspberryServer/
 COPY client/ client/
 
 WORKDIR /src/RaspberryServer
-RUN dotnet publish -c Release -r linux-x64 -o /app/publish
+RUN dotnet publish -c Release -r linux-arm -o /app/publish
 
-# Ensure OpenCvSharp native lib is in publish output (version must match OpenCvSharp4.runtime.linux-x64 in csproj)
-RUN mkdir -p /app/publish/runtimes/linux-x64/native && \
-    cp -v /root/.nuget/packages/opencvsharp4.runtime.linux-x64/4.10.0.20240717/runtimes/linux-x64/native/*.so /app/publish/runtimes/linux-x64/native/
+# Ensure OpenCvSharp native lib is in publish output
+RUN mkdir -p /app/publish/runtimes/linux-arm/native && \
+    cp -v /root/.nuget/packages/opencvsharp4.runtime.linux-arm/4.11.0.20250506/runtimes/linux-arm/native/*.so /app/publish/runtimes/linux-arm/native/
 
 # Runtime: Debian Bookworm + Bullseye repo (Pin 100) for FFmpeg 4.x, OpenEXR, libjpeg — one apt flow.
 FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS runtime
@@ -50,21 +50,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 # libjpeg.so.8 with LIBJPEG_8.0: not in Bookworm/Bullseye; extract from Debian archive .deb (avoids multiarch-support pre-dep)
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
-    && curl -sL -o /tmp/libjpeg8.deb "https://archive.debian.org/debian/pool/main/libj/libjpeg8/libjpeg8_8d-1%2Bdeb7u1_amd64.deb" \
+    && curl -sL -o /tmp/libjpeg8.deb "https://archive.debian.org/debian/pool/main/libj/libjpeg8/libjpeg8_8d-1%2Bdeb7u1_armhf.deb" \
     && dpkg-deb -x /tmp/libjpeg8.deb /tmp/libjpeg8 \
-    && cp -a /tmp/libjpeg8/usr/lib/x86_64-linux-gnu/libjpeg.so.8* /usr/lib/x86_64-linux-gnu/ \
+    && cp -a /tmp/libjpeg8/usr/lib/*/libjpeg.so.8* /usr/lib/arm-linux-gnueabihf/ \
     && rm -rf /tmp/libjpeg8.deb /tmp/libjpeg8 \
     && rm -rf /var/lib/apt/lists/*
-RUN cd /usr/lib/x86_64-linux-gnu && \
+RUN cd /usr/lib/arm-linux-gnueabihf && \
     ln -sf libtesseract.so.5 libtesseract.so.4 && \
     ln -sf libtiff.so.6 libtiff.so.5
 
 # Ensure native libs from publish (runtimes/linux-x64/native) are found
-ENV LD_LIBRARY_PATH=/app:/app/runtimes/linux-x64/native:/usr/lib/x86_64-linux-gnu
+ENV LD_LIBRARY_PATH=/app:/app/runtimes/linux-arm/native:/usr/lib/arm-linux-gnueabihf
 
 COPY --from=build /app/publish .
 
 # If .NET didn't place the native lib where the loader looks, expose it in /app (loader tries /app/OpenCvSharpExtern.so)
-RUN if [ -f runtimes/linux-x64/native/libOpenCvSharpExtern.so ]; then cp runtimes/linux-x64/native/libOpenCvSharpExtern.so . ; fi
+RUN if [ -f runtimes/linux-arm/native/libOpenCvSharpExtern.so ]; then cp runtimes/linux-arm/native/libOpenCvSharpExtern.so . ; fi
 
 ENTRYPOINT ["dotnet", "RaspberryServer.dll"]

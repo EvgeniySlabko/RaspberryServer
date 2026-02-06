@@ -7,17 +7,14 @@
 
 services:
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      args:
-        REACT_APP_USE_STATIC_API_URL: ${REACT_APP_USE_STATIC_API_URL:-false}
+    image: kipelov/raspberry-pi-server:raspberry-server
     container_name: raspberryserver
     ports:
       - "5028:5028"
     environment:
       - ASPNETCORE_URLS=http://*:5028
       - Ngrok__Url=http://ngrok:4040
+      - REACT_APP_USE_STATIC_API_URL=false
       - Camera__DefaultQuality=20
       - Camera__DefaultFps=20
       - Camera__CameraIndex=0
@@ -25,10 +22,9 @@ services:
       - Camera__FrameHeight=480
     # Camera (Linux / RPi): uncomment devices below.
     # GPIO + PWM on RPi: also add gpiomem and volumes — see docs/gpio-docker-raspberry-pi.md.
-    # devices:
-    #   - "/dev/video0:/dev/video0"
-    #   - "/dev/video1:/dev/video1"
-    #   - "/dev/gpiomem:/dev/gpiomem"
+    devices:
+      - "/dev/video0:/dev/video0"
+      - "/dev/video1:/dev/video1"
     # volumes:
     #   - "/sys/class/pwm:/sys/class/pwm"
     restart: unless-stopped
@@ -36,11 +32,11 @@ services:
   ngrok:
     profiles:
       - ngrok
-    image: ngrok/ngrok:latest
+    image: ngrok/ngrok:latest 
     container_name: ngrok
     command: ["http", "app:5028"]
     environment:
-     - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN}
+     - NGROK_AUTHTOKEN=1hgydhgtjdueydFyhzqLu0nPoez_u5oiKcKXyNLfcyR7q2c1
     ports:
       - "4040:4040"
     depends_on:
