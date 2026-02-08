@@ -85,7 +85,7 @@ export default function Controller({ ...props }: StackProps) {
     if (!gyroEnabled) return;
 
     const onOrientation = (event: DeviceOrientationEvent) => {
-      const gamma = event.gamma ?? 0;
+      const gamma = (event.gamma ?? 0) * -2;
       const clamped = Math.max(-45, Math.min(45, gamma));
       const mapped = (clamped / 45) * 90;
       applyAngle(mapped);
