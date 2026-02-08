@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text;
 using OpenCvSharp;
+using RaspberryServer.Interfaces;
 
 namespace RaspberryServer.Services;
 

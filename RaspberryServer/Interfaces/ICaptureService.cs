@@ -1,6 +1,6 @@
 using OpenCvSharp;
 
-namespace RaspberryServer.Services;
+namespace RaspberryServer.Interfaces;
 
 public interface ICaptureService
 {

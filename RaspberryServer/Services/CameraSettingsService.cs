@@ -1,11 +1,12 @@
 using Microsoft.Extensions.Options;
-using RaspberryServer.Options;
+using RaspberryServer.Interfaces;
+using RaspberryServer.Models.Options;
 
 namespace RaspberryServer.Services;
 
 public class CameraSettingsService(IOptions<CameraOptions> options) : ICameraSettingsService
 {
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
     private readonly CameraOptions _options = options.Value;
 
     public int Quality { get; private set; } = options.Value.DefaultQuality;

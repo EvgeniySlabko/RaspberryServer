@@ -1,4 +1,5 @@
 using OpenCvSharp;
+using RaspberryServer.Interfaces;
 
 namespace RaspberryServer.Services;
 

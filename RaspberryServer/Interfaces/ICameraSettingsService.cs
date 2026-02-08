@@ -1,4 +1,4 @@
-namespace RaspberryServer.Services;
+namespace RaspberryServer.Interfaces;
 
 public interface ICameraSettingsService
 {

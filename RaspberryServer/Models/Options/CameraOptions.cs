@@ -1,4 +1,4 @@
-namespace RaspberryServer.Options;
+namespace RaspberryServer.Models.Options;
 
 /// <summary>
 /// Binds to the "Camera" section in appsettings.json. Used as default settings for capture and stream.

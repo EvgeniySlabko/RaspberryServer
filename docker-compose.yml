@@ -20,25 +20,43 @@ services:
       - Camera__CameraIndex=0
       - Camera__FrameWidth=640
       - Camera__FrameHeight=480
+      - Cloudflare__Enabled=true
+      - Cloudflare__Path=/usr/local/bin/cloudflared
+      - Cloudflare__Port=5028
     # Camera (Linux / RPi): uncomment devices below.
     # GPIO + PWM on RPi: also add gpiomem and volumes — see docs/gpio-docker-raspberry-pi.md.
     devices:
       - "/dev/video0:/dev/video0"
       - "/dev/video1:/dev/video1"
+      - "/dev/gpiomem:/dev/gpiomem"
+    privileged: true
+    volumes:
+      - "/sys/class/pwm:/sys/class/pwm:rw"
     # volumes:
     #   - "/sys/class/pwm:/sys/class/pwm"
     restart: unless-stopped
 
-  ngrok:
-    profiles:
-      - ngrok
-    image: ngrok/ngrok:latest 
-    container_name: ngrok
-    command: ["http", "app:5028"]
-    environment:
-     - NGROK_AUTHTOKEN=1hgydhgtjdueydFyhzqLu0nPoez_u5oiKcKXyNLfcyR7q2c1
+  netdata:
+    image: netdata/netdata:stable
+    container_name: netdata
     ports:
-      - "4040:4040"
-    depends_on:
-      - app
+      - "19999:19999"
+    cap_add:
+      - SYS_PTRACE
+    security_opt:
+      - apparmor:unconfined
+    volumes:
+      - netdataconfig:/etc/netdata
+      - netdatalib:/var/lib/netdata
+      - netdatacache:/var/cache/netdata
+      - /etc/passwd:/host/etc/passwd:ro
+      - /etc/group:/host/etc/group:ro
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /etc/os-release:/host/etc/os-release:ro
     restart: unless-stopped
+
+volumes:
+  netdataconfig:
+  netdatalib:
+  netdatacache:

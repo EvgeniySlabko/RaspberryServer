@@ -1,0 +1,7 @@
+namespace RaspberryServer.Models.WebSocket.Messages;
+
+public enum MessageType
+{
+    Move,
+    Rotate
+}

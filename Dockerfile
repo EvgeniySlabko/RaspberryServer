@@ -55,6 +55,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
     && cp -a /tmp/libjpeg8/usr/lib/*/libjpeg.so.8* /usr/lib/arm-linux-gnueabihf/ \
     && rm -rf /tmp/libjpeg8.deb /tmp/libjpeg8 \
     && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL -o /usr/local/bin/cloudflared \
+    https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-arm \
+    && chmod +x /usr/local/bin/cloudflared
 RUN cd /usr/lib/arm-linux-gnueabihf && \
     ln -sf libtesseract.so.5 libtesseract.so.4 && \
     ln -sf libtiff.so.6 libtiff.so.5

@@ -1,6 +1,7 @@
 using OpenCvSharp;
+using RaspberryServer.Interfaces;
 
-namespace RaspberryServer.Services;
+namespace RaspberryServer.Services.HostedServices;
 
 /// <summary>
 /// Hosted service that calls GetCapture() on startup to warm up the CaptureService
