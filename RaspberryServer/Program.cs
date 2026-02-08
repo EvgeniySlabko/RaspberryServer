@@ -25,11 +25,13 @@ builder.Services.AddCors(options =>
 builder.Services.AddOpenApi();
 builder.Services.Configure<CameraOptions>(builder.Configuration.GetSection(CameraOptions.SectionName));
 builder.Services.Configure<CloudflareOptions>(builder.Configuration.GetSection(CloudflareOptions.SectionName));
+builder.Services.Configure<TelegramOptions>(builder.Configuration.GetSection(TelegramOptions.SectionName));
 builder.Services.AddSingleton<ICaptureService, CaptureService>();
 builder.Services.AddSingleton<ICameraSettingsService, CameraSettingsService>();
 builder.Services.AddSingleton<IVideoStreamService, VideoStreamService>();
 builder.Services.AddSingleton<ICameraServoService, CameraServoService>();
 builder.Services.AddSingleton<IMessageHandlerService, MessageHandleService>();
+builder.Services.AddSingleton<ITelegramMessageService, TelegramMessageService>();
 builder.Services.AddHostedService<CaptureWarmupHostedService>();
 builder.Services.AddHostedService<CameraServoHostedService>();
 builder.Services.AddHostedService<CloudflareTunnelHostedService>();

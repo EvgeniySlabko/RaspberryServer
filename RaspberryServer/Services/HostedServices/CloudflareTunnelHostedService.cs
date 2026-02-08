@@ -1,16 +1,19 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Options;
+using RaspberryServer.Interfaces;
 using RaspberryServer.Models.Options;
 
 namespace RaspberryServer.Services.HostedServices;
 
 public sealed class CloudflareTunnelHostedService(
     IOptions<CloudflareOptions> options,
+    ITelegramMessageService telegram,
     ILogger<CloudflareTunnelHostedService> logger,
     IHostApplicationLifetime lifetime)
     : IHostedService
 {
     private Process? _process;
+    private bool _sentUrl;
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -37,8 +40,8 @@ public sealed class CloudflareTunnelHostedService(
         };
 
         var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
-        process.OutputDataReceived += (_, args) => LogLine(args.Data);
-        process.ErrorDataReceived += (_, args) => LogLine(args.Data);
+        process.OutputDataReceived += OnOutputDataReceived;
+        process.ErrorDataReceived += OnErrorDataReceived;
         process.Start();
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
@@ -56,8 +59,31 @@ public sealed class CloudflareTunnelHostedService(
         _process = null;
     }
 
-    private void LogLine(string? line)
+    private void OnOutputDataReceived(object? sender, DataReceivedEventArgs args) => HandleLine(args.Data);
+
+    private void OnErrorDataReceived(object? sender, DataReceivedEventArgs args) => HandleLine(args.Data);
+
+    private void HandleLine(string? line)
     {
-        logger.LogInformation("cloudflared: {Line}", line);
+        if (_sentUrl || line is null) return;
+
+        if (!line.Contains("INF |"))
+            return;
+
+        var urlIndex = line.IndexOf("https://", StringComparison.OrdinalIgnoreCase);
+        if (urlIndex >= 0)
+        {
+            var url = line.Substring(urlIndex).Split(' ')[0];
+            _ = telegram.SendAsync(url);
+            _sentUrl = true;
+            UnsubscribeFromProcess();
+        }
+    }
+
+    private void UnsubscribeFromProcess()
+    {
+        if (_process is null) return;
+        _process.OutputDataReceived -= OnOutputDataReceived;
+        _process.ErrorDataReceived -= OnErrorDataReceived;
     }
 }

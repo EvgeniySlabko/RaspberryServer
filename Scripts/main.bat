@@ -9,6 +9,7 @@ set IMAGE=kipelov/raspberry-pi-server
 set SCRIPT_DIR=%~dp0
 set ROOT_DIR=%SCRIPT_DIR%..
 set COMPOSE_FILE=%ROOT_DIR%\docker-compose.yml
+set ENV_FILE=%ROOT_DIR%\.env
 
 set ACTION=%1
 if "%ACTION%"=="" goto usage
@@ -27,17 +28,21 @@ exit /b 1
 docker buildx build --platform linux/arm/v7 -t %IMAGE%:%TAG% --push "%ROOT_DIR%"
 ssh %SSH_OPTS% %HOST% "mkdir -p %REMOTE_DIR%"
 scp %SSH_OPTS% "%COMPOSE_FILE%" %HOST%:%REMOTE_DIR%/docker-compose.yml
-ssh %SSH_OPTS% %HOST% "cd %REMOTE_DIR% && docker-compose pull && docker-compose up -d app"
+scp %SSH_OPTS% "%ENV_FILE%" %HOST%:%REMOTE_DIR%/.env
+ssh %SSH_OPTS% %HOST% "cd %REMOTE_DIR% && docker-compose --env-file .env pull && docker-compose --env-file .env up -d"
+ssh %SSH_OPTS% %HOST% "docker image prune -a -f"
 goto end
 
 :compose-app
 scp %SSH_OPTS% "%COMPOSE_FILE%" %HOST%:%REMOTE_DIR%/docker-compose.yml
-ssh %SSH_OPTS% %HOST% "cd %REMOTE_DIR% && docker-compose up -d app"
+scp %SSH_OPTS% "%ENV_FILE%" %HOST%:%REMOTE_DIR%/.env
+ssh %SSH_OPTS% %HOST% "cd %REMOTE_DIR% && docker-compose --env-file .env up -d app"
 goto end
 
 :compose-netdata
 scp %SSH_OPTS% "%COMPOSE_FILE%" %HOST%:%REMOTE_DIR%/docker-compose.yml
-ssh %SSH_OPTS% %HOST% "cd %REMOTE_DIR% && docker-compose up -d netdata"
+scp %SSH_OPTS% "%ENV_FILE%" %HOST%:%REMOTE_DIR%/.env
+ssh %SSH_OPTS% %HOST% "cd %REMOTE_DIR% && docker-compose --env-file .env up -d netdata"
 goto end
 
 :end

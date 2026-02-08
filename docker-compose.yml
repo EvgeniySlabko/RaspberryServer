@@ -23,6 +23,9 @@ services:
       - Cloudflare__Enabled=true
       - Cloudflare__Path=/usr/local/bin/cloudflared
       - Cloudflare__Port=5028
+      - Telegram__Enabled=true
+      - Telegram__BotToken=${Telegram__BotToken}
+      - Telegram__ChatId=${Telegram__ChatId}
     # Camera (Linux / RPi): uncomment devices below.
     # GPIO + PWM on RPi: also add gpiomem and volumes — see docs/gpio-docker-raspberry-pi.md.
     devices:
