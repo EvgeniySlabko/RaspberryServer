@@ -1,15 +1,11 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Text;
 using OpenCvSharp;
 using RaspberryServer.Interfaces;
 
 namespace RaspberryServer.Services;
 
-/// <summary>
-/// Streams MJPEG from the camera. Capture starts only when at least one subscriber is connected
-/// and stops when the last subscriber disconnects (lazy capture).
-/// Uses ICaptureService.ReadFrame(Mat) for thread-safe frame reading.
-/// </summary>
 public class VideoStreamService(
     ICaptureService captureService,
     ICameraSettingsService settingsService,
@@ -24,6 +20,7 @@ public class VideoStreamService(
     private Task? _captureTask;
     private CancellationTokenSource? _captureCts;
     private int Fps => settingsService.Fps is > 0 and <= 120 ? settingsService.Fps : 20;
+
     public async Task StreamMjpegAsync(Stream outputStream, CancellationToken cancellationToken = default)
     {
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -73,7 +70,7 @@ public class VideoStreamService(
     {
         try
         {
-            await ProcessVideoFrame(stopToken);
+            await ProcessVideoFrames(stopToken);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -91,65 +88,78 @@ public class VideoStreamService(
         }
     }
 
-    private async Task ProcessVideoFrame(CancellationToken stopToken)
+    private async Task ProcessVideoFrames(CancellationToken stopToken)
     {
+        var sw = Stopwatch.StartNew();
+
         while (!stopToken.IsCancellationRequested)
         {
-            await Task.Delay(1000 / Fps, stopToken);
-
             if (_subscribers.IsEmpty)
                 break;
-            
+
+            sw.Restart();
+
             using var mat = new Mat();
             if (!captureService.ReadFrame(mat) || mat.Empty())
+            {
+                await Task.Delay(50, stopToken);
                 continue;
+            }
+
             var quality = settingsService.Quality;
             Cv2.ImEncode(".jpg", mat, out var jpeg, [(int)ImwriteFlags.JpegQuality, quality]);
 
             if (jpeg is not { Length: > 0 })
                 continue;
-         
+
             await DistributeFramesToSubscribers(jpeg);
+
+            var elapsedMs = (int)sw.ElapsedMilliseconds;
+            var targetMs = 1000 / Fps;
+            var sleepMs = targetMs - elapsedMs;
+            if (sleepMs > 1)
+                await Task.Delay(sleepMs, stopToken);
         }
     }
 
     private async Task DistributeFramesToSubscribers(byte[] jpeg)
     {
-        var writeTasks = new List<Task>();
-        foreach (var sub in _subscribers.Values.ToList())
+        var header = BuildFrameHeader(jpeg.Length);
+
+        foreach (var sub in _subscribers.Values)
         {
             if (sub.CancellationToken.IsCancellationRequested)
             {
                 RemoveSubscriber(sub);
                 continue;
             }
-                
-            writeTasks.Add(WriteFrameToStream(sub, jpeg));
+
+            try
+            {
+                await sub.Stream.WriteAsync(header, sub.CancellationToken);
+                await sub.Stream.WriteAsync(jpeg, sub.CancellationToken);
+                await sub.Stream.FlushAsync(sub.CancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                RemoveSubscriber(sub);
+            }
+            catch (Exception ex)
+            {
+                logger.LogDebug(ex, "Client stream write failed");
+                RemoveSubscriber(sub);
+            }
         }
-            
-        await Task.WhenAll(writeTasks);
     }
 
-    private async Task WriteFrameToStream(StreamSubscriber sub, byte[] jpeg)
+    private static byte[] BuildFrameHeader(int jpegLength)
     {
-        try
-        {
-            var lengthBytes = Encoding.ASCII.GetBytes(jpeg.Length.ToString());
-            await sub.Stream.WriteAsync(FramePrefix, sub.CancellationToken);
-            await sub.Stream.WriteAsync(lengthBytes, sub.CancellationToken);
-            await sub.Stream.WriteAsync(CrLfCrLf, sub.CancellationToken);
-            await sub.Stream.WriteAsync(jpeg, sub.CancellationToken);
-            await sub.Stream.FlushAsync(sub.CancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            RemoveSubscriber(sub);
-        }
-        catch (Exception ex)
-        {
-            logger.LogDebug(ex, "Client stream write failed");
-            RemoveSubscriber(sub);
-        }
+        var lengthBytes = Encoding.ASCII.GetBytes(jpegLength.ToString());
+        var header = new byte[FramePrefix.Length + lengthBytes.Length + CrLfCrLf.Length];
+        FramePrefix.CopyTo(header, 0);
+        lengthBytes.CopyTo(header, FramePrefix.Length);
+        CrLfCrLf.CopyTo(header, FramePrefix.Length + lengthBytes.Length);
+        return header;
     }
 
     private sealed class StreamSubscriber(Stream stream, CancellationToken cancellationToken)

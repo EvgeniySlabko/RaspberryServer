@@ -1,160 +1,168 @@
-import { useEffect, useRef, useState } from 'react';
-import {
-  Box,
-  Checkbox,
-  FormControlLabel,
-  IconButton,
-  Paper,
-  Slider,
-  Stack,
-  StackProps,
-  Typography,
-} from '@mui/material';
-import ArrowUpward from '@mui/icons-material/ArrowUpward';
-import ArrowDownward from '@mui/icons-material/ArrowDownward';
-import ArrowBack from '@mui/icons-material/ArrowBack';
-import ArrowForward from '@mui/icons-material/ArrowForward';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Box, IconButton, Paper, Slider, Typography, useMediaQuery } from '@mui/material';
+import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
+import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
+import RotateLeftIcon from '@mui/icons-material/RotateLeft';
+import RotateRightIcon from '@mui/icons-material/RotateRight';
+import VideocamIcon from '@mui/icons-material/Videocam';
+import FilterCenterFocusIcon from '@mui/icons-material/FilterCenterFocus';
+import SpeedIcon from '@mui/icons-material/Speed';
 import { config } from './config';
-import type { Direction, MoveMessage, RotateMessage } from './types/messages';
+import type { DriveDirection, DriveMessage, RotateMessage, SetSpeedMessage } from './types/messages';
 
-export default function Controller({ ...props }: StackProps) {
+const BTN = 60;
+
+const btnSx = {
+  width: BTN,
+  height: BTN,
+  borderRadius: '16px',
+  bgcolor: 'background.paper',
+  border: '1px solid',
+  borderColor: 'divider',
+  color: 'text.primary',
+  boxShadow: 2,
+  '&:active, &.pressed': {
+    bgcolor: 'primary.dark',
+    color: '#fff',
+    borderColor: 'primary.dark',
+    transform: 'scale(.92)',
+    boxShadow: '0 0 16px rgba(66,165,245,.35)',
+  },
+};
+
+export default function Controller() {
   const wsRef = useRef<WebSocket | null>(null);
-  const [angle, setAngle] = useState(0);
-  const [gyroEnabled, setGyroEnabled] = useState(false);
+  const [cameraAngle, setCameraAngle] = useState(0);
+  const [speed, setSpeed] = useState(30);
+  const landscape = useMediaQuery('(orientation: landscape)');
 
   useEffect(() => {
     const ws = new WebSocket(config.wsUrl);
     wsRef.current = ws;
-    return () => {
-      ws.close();
-      wsRef.current = null;
-    };
+    return () => { ws.close(); wsRef.current = null; };
   }, []);
 
-  const sendCommand = (direction: Direction) => {
-    if (wsRef.current?.readyState === WebSocket.OPEN) {
-      const message: MoveMessage = { type: 'move', direction };
-      wsRef.current.send(JSON.stringify(message));
-    }
+  const send = useCallback((msg: object) => {
+    if (wsRef.current?.readyState === WebSocket.OPEN)
+      wsRef.current.send(JSON.stringify(msg));
+  }, []);
+
+  const sendDrive = useCallback((direction: DriveDirection) => {
+    send({ type: 'drive', direction } satisfies DriveMessage);
+  }, [send]);
+
+  const sendCamera = useCallback((angle: number) => {
+    send({ type: 'rotate', angle } satisfies RotateMessage);
+  }, [send]);
+
+  const sendSpeed = useCallback((value: number) => {
+    send({ type: 'setSpeed', speed: value } satisfies SetSpeedMessage);
+  }, [send]);
+
+  const handleCameraChange = (_: unknown, v: number | number[]) => {
+    const angle = v as number;
+    setCameraAngle(angle);
+    sendCamera(angle);
   };
 
-  const sendAngle = (value: number) => {
-    if (wsRef.current?.readyState === WebSocket.OPEN) {
-      const message: RotateMessage = { type: 'rotate', angle: value };
-      wsRef.current.send(JSON.stringify(message));
-    }
+  const handleCenterCamera = () => {
+    setCameraAngle(0);
+    sendCamera(0);
   };
 
-  const applyAngle = (value: number) => {
-    const rounded = Math.round(value / 5) * 5;
-    setAngle(rounded);
-    sendAngle(rounded);
+  const handleSpeedChange = (_: unknown, v: number | number[]) => {
+    const val = v as number;
+    setSpeed(val);
+    sendSpeed(val);
   };
 
-  const handleAngleChange = (_: unknown, value: number) => {
-    applyAngle(value);
-  };
+  const driveHandlers = (dir: DriveDirection) => ({
+    onPointerDown: () => sendDrive(dir),
+    onPointerUp: () => sendDrive('stop'),
+    onPointerLeave: () => sendDrive('stop'),
+    onPointerCancel: () => sendDrive('stop'),
+  });
 
-  const handleGyroToggle = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const next = event.target.checked;
-    if (!next) {
-      setGyroEnabled(false);
-      return;
-    }
+  const cameraStrip = (
+    <Paper elevation={1} sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, py: 0.5, borderRadius: 2 }}>
+      <VideocamIcon sx={{ color: 'secondary.main', fontSize: 20 }} />
+      <Slider
+        value={cameraAngle}
+        min={-90}
+        max={90}
+        onChange={handleCameraChange}
+        color="secondary"
+        size="small"
+        sx={{ flex: 1, mx: 1 }}
+      />
+      <Typography variant="caption" sx={{ color: 'secondary.main', minWidth: 32, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
+        {cameraAngle}°
+      </Typography>
+      <IconButton size="small" onClick={handleCenterCamera} sx={{ color: 'secondary.main' }}>
+        <FilterCenterFocusIcon fontSize="small" />
+      </IconButton>
+    </Paper>
+  );
 
-    const deviceOrientationEvent =
-      typeof DeviceOrientationEvent === 'undefined' ? undefined : DeviceOrientationEvent;
-    if (!deviceOrientationEvent) {
-      setGyroEnabled(false);
-      return;
-    }
+  const speedStrip = (
+    <Paper elevation={1} sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, py: 0.5, borderRadius: 2 }}>
+      <SpeedIcon sx={{ color: 'primary.main', fontSize: 20 }} />
+      <Slider
+        value={speed}
+        min={10}
+        max={100}
+        step={5}
+        onChange={handleSpeedChange}
+        size="small"
+        sx={{ flex: 1, mx: 1 }}
+      />
+      <Typography variant="caption" sx={{ color: 'primary.main', minWidth: 36, textAlign: 'right', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+        {speed}%
+      </Typography>
+    </Paper>
+  );
 
-    const requestPermission = (deviceOrientationEvent as unknown as {
-      requestPermission?: () => Promise<'granted' | 'denied'>;
-    }).requestPermission;
+  const driveButtons = (
+    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5 }}>
+      <Typography variant="overline" color="text.disabled" sx={{ letterSpacing: 1.5, fontSize: 10 }}>Drive</Typography>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+        <IconButton sx={btnSx} {...driveHandlers('forward')}><ArrowUpwardIcon /></IconButton>
+        <IconButton sx={btnSx} {...driveHandlers('backward')}><ArrowDownwardIcon /></IconButton>
+      </Box>
+    </Box>
+  );
 
-    if (requestPermission) {
-      const result = await requestPermission();
-      if (result !== 'granted') return;
-    }
+  const rotateButtons = (
+    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5 }}>
+      <Typography variant="overline" color="text.disabled" sx={{ letterSpacing: 1.5, fontSize: 10 }}>Rotate</Typography>
+      <Box sx={{ display: 'flex', gap: 1 }}>
+        <IconButton sx={btnSx} {...driveHandlers('left')}><RotateLeftIcon /></IconButton>
+        <IconButton sx={btnSx} {...driveHandlers('right')}><RotateRightIcon /></IconButton>
+      </Box>
+    </Box>
+  );
 
-    setGyroEnabled(true);
-  };
-
-  useEffect(() => {
-    if (!gyroEnabled) return;
-
-    const onOrientation = (event: DeviceOrientationEvent) => {
-      const gamma = (event.gamma ?? 0) * -2;
-      const clamped = Math.max(-45, Math.min(45, gamma));
-      const mapped = (clamped / 45) * 90;
-      applyAngle(mapped);
-    };
-
-    window.addEventListener('deviceorientation', onOrientation);
-    return () => window.removeEventListener('deviceorientation', onOrientation);
-  }, [gyroEnabled]);
+  if (landscape) {
+    return (
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+        {cameraStrip}
+        {speedStrip}
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 4 }}>
+          {driveButtons}
+          {rotateButtons}
+        </Box>
+      </Box>
+    );
+  }
 
   return (
-    <Stack {...props} direction="column">
-      <Paper elevation={2}>
-        <Stack alignItems="center" spacing={1}>
-          <IconButton
-            color="primary"
-            size="large"
-            sx={{ m: 0 }}
-            onClick={() => sendCommand('forward')}
-            aria-label="Forward"
-          >
-            <ArrowUpward fontSize="large" />
-          </IconButton>
-          <Stack direction="row" spacing={0.5} alignItems="center">
-            <IconButton
-              color="primary"
-              size="large"
-              onClick={() => sendCommand('left')}
-              aria-label="Left"
-            >
-              <ArrowBack fontSize="large" />
-            </IconButton>
-            <Box sx={{ width: 48, height: 48 }} />
-            <IconButton
-              color="primary"
-              size="large"
-              onClick={() => sendCommand('right')}
-              aria-label="Right"
-            >
-              <ArrowForward fontSize="large" />
-            </IconButton>
-          </Stack>
-          <IconButton
-            color="primary"
-            size="large"
-            onClick={() => sendCommand('backward')}
-            aria-label="Backward"
-          >
-            <ArrowDownward fontSize="large" />
-          </IconButton>
-          <FormControlLabel
-            sx={{ px: 1 }}
-            control={<Checkbox checked={gyroEnabled} onChange={handleGyroToggle} />}
-            label="Gyro control"
-          />
-          <Box sx={{ width: 180, px: 1, pb: 1 }}>
-            <Typography variant="caption" color="text.secondary">
-              Servo angle
-            </Typography>
-            <Slider
-              value={angle}
-              min={-90}
-              max={90}
-              step={5}
-              valueLabelDisplay="auto"
-              onChange={handleAngleChange}
-            />
-          </Box>
-        </Stack>
-      </Paper>
-    </Stack>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+      {cameraStrip}
+      {speedStrip}
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around', py: 1 }}>
+        {driveButtons}
+        {rotateButtons}
+      </Box>
+    </Box>
   );
 }

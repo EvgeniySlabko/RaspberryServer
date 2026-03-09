@@ -1,6 +1,7 @@
-export type MessageType = 'move' | 'rotate';
+export type MessageType = 'move' | 'rotate' | 'setSpeed' | 'setSteer' | 'drive';
 
 export type Direction = 'forward' | 'backward' | 'left' | 'right';
+export type DriveDirection = 'stop' | 'forward' | 'backward' | 'left' | 'right';
 
 export interface MessageBase {
   type: MessageType;
@@ -16,4 +17,19 @@ export interface RotateMessage extends MessageBase {
   angle: number;
 }
 
-export type ControlMessage = MoveMessage | RotateMessage;
+export interface SetSpeedMessage extends MessageBase {
+  type: 'setSpeed';
+  speed: number;
+}
+
+export interface SetSteerMessage extends MessageBase {
+  type: 'setSteer';
+  turnSpeed: number;
+}
+
+export interface DriveMessage extends MessageBase {
+  type: 'drive';
+  direction: DriveDirection;
+}
+
+export type ControlMessage = MoveMessage | RotateMessage | SetSpeedMessage | SetSteerMessage | DriveMessage;

@@ -26,8 +26,28 @@ services:
       - Telegram__Enabled=true
       - Telegram__BotToken=${Telegram__BotToken}
       - Telegram__ChatId=${Telegram__ChatId}
-    # Camera (Linux / RPi): uncomment devices below.
-    # GPIO + PWM on RPi: also add gpiomem and volumes — see docs/gpio-docker-raspberry-pi.md.
+      - VehicleControl__PwmChip=0
+      - VehicleControl__PwmChannel=1
+      - VehicleControl__FrequencyHz=1000
+      - VehicleControl__GpioFrontIn1=16
+      - VehicleControl__GpioFrontIn2=26
+      - VehicleControl__GpioFrontIn3=6
+      - VehicleControl__GpioFrontIn4=5
+      - VehicleControl__GpioRearIn1=23
+      - VehicleControl__GpioRearIn2=22
+      - VehicleControl__GpioRearIn3=24
+      - VehicleControl__GpioRearIn4=25
+      - VehicleControl__MinSpeed=-100
+      - VehicleControl__MaxSpeed=100
+      - VehicleControl__ServoPwmChip=0
+      - VehicleControl__ServoPwmChannel=0
+      - VehicleControl__ServoFrequencyHz=50
+      - VehicleControl__ServoMinDutyCycle=0.05
+      - VehicleControl__ServoMaxDutyCycle=0.1
+      - VehicleControl__ServoCenterDutyCycle=0.075
+      - VehicleControl__ServoStepDegrees=5
+      - VehicleControl__ServoMinAngle=-90
+      - VehicleControl__ServoMaxAngle=90
     devices:
       - "/dev/video0:/dev/video0"
       - "/dev/video1:/dev/video1"
@@ -35,8 +55,18 @@ services:
     privileged: true
     volumes:
       - "/sys/class/pwm:/sys/class/pwm:rw"
-    # volumes:
-    #   - "/sys/class/pwm:/sys/class/pwm"
+      - "/sys/class/gpio:/sys/class/gpio:rw"
+    restart: unless-stopped
+
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: portainer
+    ports:
+      - "9000:9000"
+      - "9443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
     restart: unless-stopped
 
   netdata:
@@ -60,6 +90,7 @@ services:
     restart: unless-stopped
 
 volumes:
+  portainer_data:
   netdataconfig:
   netdatalib:
   netdatacache:

@@ -3,5 +3,8 @@ namespace RaspberryServer.Models.WebSocket.Messages;
 public enum MessageType
 {
     Move,
-    Rotate
+    Rotate,
+    SetSpeed,
+    SetSteer,
+    Drive
 }

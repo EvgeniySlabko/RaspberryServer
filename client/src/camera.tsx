@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Box, CircularProgress, Paper, Stack, StackProps, Typography } from '@mui/material';
+import { Box, CircularProgress, Paper, Typography } from '@mui/material';
 import { config } from './config';
 
 const RETRY_DELAY_MS = 2000;
 const RETRY_INTERVAL_MS = 5000;
 const WATCHDOG_INTERVAL_MS = 30000;
 
-export default function Camera({ ...props }: StackProps) {
+export default function Camera() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
@@ -39,60 +39,41 @@ export default function Camera({ ...props }: StackProps) {
   }, [loading, error]);
 
   return (
-    <Stack {...props} direction="column" spacing={2}>
-      <Paper
-        elevation={2}
+    <Paper
+      elevation={2}
+      sx={{
+        width: '100%',
+        height: '100%',
+        overflow: 'hidden',
+        bgcolor: 'grey.900',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        position: 'relative',
+        borderRadius: 2,
+      }}
+    >
+      {error && (
+        <Typography color="error" sx={{ position: 'absolute', p: 2, textAlign: 'center', zIndex: 1 }}>
+          Video signal lost. Reconnecting automatically…
+        </Typography>
+      )}
+      {loading && !error && (
+        <CircularProgress sx={{ position: 'absolute', zIndex: 1 }} color="primary" />
+      )}
+      <Box
+        component="img"
+        src={streamUrl}
+        key={retryKey}
+        onLoad={() => { setLoading(false); setError(false); }}
+        onError={() => { setLoading(false); setError(true); }}
         sx={{
-          overflow: 'hidden',
-          aspectRatio: '4/3',
           maxWidth: '100%',
-          mx: 'auto',
-          bgcolor: 'grey.900',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          position: 'relative',
+          maxHeight: '100%',
+          objectFit: 'contain',
+          display: error ? 'none' : 'block',
         }}
-      >
-        {error && (
-          <Typography
-            color="error"
-            sx={{
-              position: 'absolute',
-              p: 2,
-              textAlign: 'center',
-              zIndex: 1,
-            }}
-          >
-            Video signal lost. Reconnecting automatically…
-          </Typography>
-        )}
-        {loading && !error && (
-          <CircularProgress
-            sx={{ position: 'absolute', zIndex: 1 }}
-            color="primary"
-          />
-        )}
-        <Box
-          component="img"
-          src={streamUrl}
-          key={retryKey}
-          onLoad={() => {
-            setLoading(false);
-            setError(false);
-          }}
-          onError={() => {
-            setLoading(false);
-            setError(true);
-          }}
-          sx={{
-            maxWidth: '100%',
-            maxHeight: '100%',
-            objectFit: 'contain',
-            display: error ? 'none' : 'block',
-          }}
-        />
-      </Paper>
-    </Stack>
+      />
+    </Paper>
   );
 }

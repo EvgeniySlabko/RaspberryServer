@@ -2,13 +2,13 @@ using RaspberryServer.Interfaces;
 
 namespace RaspberryServer.Services.HostedServices;
 
-public sealed class CameraServoHostedService(ICameraServoService servoService) : IHostedService
+public sealed class CameraServoHostedService(IVehicleControlService vehicle) : IHostedService
 {
     public Task StartAsync(CancellationToken cancellationToken)
     {
         try
         {
-            servoService.Center();
+            vehicle.CenterCamera();
         }
         catch (Exception e)
         {

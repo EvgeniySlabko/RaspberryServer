@@ -26,10 +26,11 @@ builder.Services.AddOpenApi();
 builder.Services.Configure<CameraOptions>(builder.Configuration.GetSection(CameraOptions.SectionName));
 builder.Services.Configure<CloudflareOptions>(builder.Configuration.GetSection(CloudflareOptions.SectionName));
 builder.Services.Configure<TelegramOptions>(builder.Configuration.GetSection(TelegramOptions.SectionName));
+builder.Services.Configure<VehicleControlOptions>(builder.Configuration.GetSection(VehicleControlOptions.SectionName));
 builder.Services.AddSingleton<ICaptureService, CaptureService>();
 builder.Services.AddSingleton<ICameraSettingsService, CameraSettingsService>();
 builder.Services.AddSingleton<IVideoStreamService, VideoStreamService>();
-builder.Services.AddSingleton<ICameraServoService, CameraServoService>();
+builder.Services.AddSingleton<IVehicleControlService, VehicleControlService>();
 builder.Services.AddSingleton<IMessageHandlerService, MessageHandleService>();
 builder.Services.AddSingleton<ITelegramMessageService, TelegramMessageService>();
 builder.Services.AddHostedService<CaptureWarmupHostedService>();
@@ -55,6 +56,52 @@ app.MapPut("/camera/settings", ([FromBody] SetCameraSettingsRequest request, [Fr
 {
     cameraSettingsService.SetCameraSettings(request);
     return Results.Ok(cameraSettingsService.GetSettings());
+});
+
+app.MapGet("/system/health", async () =>
+{
+    var throttled = await ReadCommandOutput("vcgencmd", "get_throttled");
+    var temp = await ReadCommandOutput("vcgencmd", "measure_temp");
+    var uptime = await ReadFileOrDefault("/proc/uptime");
+    var undervoltage = await ReadDmesgUndervoltageCount();
+
+    return Results.Ok(new
+    {
+        throttled = throttled.Trim(),
+        temperature = temp.Trim(),
+        uptimeSeconds = double.TryParse(uptime.Split(' ')[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : 0,
+        undervoltageCount = undervoltage,
+    });
+
+    static async Task<string> ReadCommandOutput(string cmd, string args)
+    {
+        try
+        {
+            using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(cmd, args)
+                { RedirectStandardOutput = true, UseShellExecute = false });
+            return p != null ? await p.StandardOutput.ReadToEndAsync() : "";
+        }
+        catch { return ""; }
+    }
+
+    static async Task<string> ReadFileOrDefault(string path)
+    {
+        try { return await File.ReadAllTextAsync(path); }
+        catch { return ""; }
+    }
+
+    static async Task<int> ReadDmesgUndervoltageCount()
+    {
+        try
+        {
+            using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("dmesg")
+                { RedirectStandardOutput = true, UseShellExecute = false });
+            if (p == null) return 0;
+            var output = await p.StandardOutput.ReadToEndAsync();
+            return output.Split('\n').Count(l => l.Contains("Under-voltage", StringComparison.OrdinalIgnoreCase));
+        }
+        catch { return -1; }
+    }
 });
 
 app.Map("/ws", async (HttpContext context, [FromServices] IMessageHandlerService handler) =>

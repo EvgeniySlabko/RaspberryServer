@@ -6,7 +6,7 @@ using RaspberryServer.Models.WebSocket.Messages;
 
 namespace RaspberryServer.Services;
 
-public sealed class MessageHandleService(ICameraServoService motorService) : IMessageHandlerService
+public sealed class MessageHandleService(IVehicleControlService vehicle) : IMessageHandlerService
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -21,27 +21,35 @@ public sealed class MessageHandleService(ICameraServoService motorService) : IMe
         {
             MessageType.Move => HandleMove(JsonSerializer.Deserialize<MoveMessage>(message, JsonOptions)!)!,
             MessageType.Rotate => HandleRotate(JsonSerializer.Deserialize<RotateMessage>(message, JsonOptions)!)!,
+            MessageType.SetSpeed => HandleSetSpeed(JsonSerializer.Deserialize<SetSpeedMessage>(message, JsonOptions)!)!,
+            MessageType.SetSteer => Task.CompletedTask,
+            MessageType.Drive => HandleDrive(JsonSerializer.Deserialize<DriveMessage>(message, JsonOptions)!),
             _ => throw new ArgumentOutOfRangeException(nameof(envelope.Type))
         };
         return handle;
     }
 
+    private Task HandleDrive(DriveMessage message)
+    {
+        vehicle.Drive(message.Direction);
+        return Task.CompletedTask;
+    }
+
     private Task HandleMove(MoveMessage message)
     {
-        Console.WriteLine($"Move message: {message.Direction}");
         switch (message.Direction)
         {
             case Direction.Forward:
-                motorService.MoveRight();
+                vehicle.MoveCameraRight();
                 break;
             case Direction.Backward:
-                motorService.MoveLeft();
+                vehicle.MoveCameraLeft();
                 break;
             case Direction.Left:
-                motorService.MoveLeft();
+                vehicle.MoveCameraLeft();
                 break;
             case Direction.Right:
-                motorService.MoveRight();
+                vehicle.MoveCameraRight();
                 break;
             default:
                 throw new ArgumentOutOfRangeException();
@@ -51,8 +59,14 @@ public sealed class MessageHandleService(ICameraServoService motorService) : IMe
 
     private Task HandleRotate(RotateMessage message)
     {
-        Console.WriteLine($"Rotate message: angle={message.Angle}");
-        motorService.SetAngle(message.Angle);
+        vehicle.SetCameraAngle(message.Angle);
         return Task.CompletedTask;
     }
+
+    private Task HandleSetSpeed(SetSpeedMessage message)
+    {
+        vehicle.SetSpeed(message.Speed);
+        return Task.CompletedTask;
+    }
+
 }
