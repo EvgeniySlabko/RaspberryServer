@@ -51,6 +51,17 @@ app.MapGet("/", () => Results.Redirect("/index.html"));
 
 app.MapGet("/stream/video", ([FromServices] IVideoStreamService video) => new MjpegStreamResult(video));
 
+app.Map("/stream/video/ws", async (HttpContext context, [FromServices] IVideoStreamService video) =>
+{
+    if (!context.WebSockets.IsWebSocketRequest)
+    {
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        return;
+    }
+    var webSocket = await context.WebSockets.AcceptWebSocketAsync();
+    await video.StreamWebSocketAsync(webSocket, context.RequestAborted);
+});
+
 app.MapGet("/camera/settings", ([FromServices] ICameraSettingsService cameraSettingsService) => Results.Ok(cameraSettingsService.GetSettings()));
 app.MapPut("/camera/settings", ([FromBody] SetCameraSettingsRequest request, [FromServices] ICameraSettingsService cameraSettingsService) =>
 {

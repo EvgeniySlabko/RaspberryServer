@@ -17,6 +17,10 @@ export const config = {
     const base = getApiBase();
     return `${base.replace(/^http/, 'ws')}/ws`;
   },
+  get videoWsUrl() {
+    const base = getApiBase();
+    return `${base.replace(/^http/, 'ws')}/stream/video/ws`;
+  },
   get cameraSettingsUrl() {
     const base = getApiBase();
     return base ? `${base}/camera/settings` : '/camera/settings';

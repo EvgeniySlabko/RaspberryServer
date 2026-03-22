@@ -1,42 +1,75 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Box, CircularProgress, Paper, Typography } from '@mui/material';
 import { config } from './config';
 
 const RETRY_DELAY_MS = 2000;
 const RETRY_INTERVAL_MS = 5000;
-const WATCHDOG_INTERVAL_MS = 30000;
 
 export default function Camera() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [retryKey, setRetryKey] = useState(0);
-
-  const streamUrl = config.streamUrl + (retryKey > 0 ? `?t=${retryKey}` : '');
-
-  const doRetry = () => {
-    setError(false);
-    setLoading(true);
-    setRetryKey((k) => k + 1);
-  };
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    if (!error) return;
-    const firstRetry = window.setTimeout(doRetry, RETRY_DELAY_MS);
-    const interval = window.setInterval(doRetry, RETRY_INTERVAL_MS);
-    return () => {
-      window.clearTimeout(firstRetry);
-      window.clearInterval(interval);
+    let ws: WebSocket | null = null;
+    let retryTimeout: ReturnType<typeof setTimeout> | null = null;
+    let retryInterval: ReturnType<typeof setInterval> | null = null;
+    let cancelled = false;
+
+    const connect = () => {
+      if (cancelled) return;
+
+      ws = new WebSocket(config.videoWsUrl);
+      ws.binaryType = 'blob';
+
+      ws.onopen = () => {
+        setLoading(false);
+        setError(false);
+        if (retryInterval) {
+          clearInterval(retryInterval);
+          retryInterval = null;
+        }
+      };
+
+      ws.onmessage = (event: MessageEvent<Blob>) => {
+        createImageBitmap(event.data).then((bitmap) => {
+          const canvas = canvasRef.current;
+          if (!canvas) return;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+          if (canvas.width !== bitmap.width) canvas.width = bitmap.width;
+          if (canvas.height !== bitmap.height) canvas.height = bitmap.height;
+          ctx.drawImage(bitmap, 0, 0);
+          bitmap.close();
+        });
+      };
+
+      ws.onerror = () => {
+        setLoading(false);
+        setError(true);
+      };
+
+      ws.onclose = () => {
+        if (cancelled) return;
+        setError(true);
+        if (!retryInterval) {
+          retryTimeout = setTimeout(() => {
+            connect();
+            retryInterval = setInterval(connect, RETRY_INTERVAL_MS);
+          }, RETRY_DELAY_MS);
+        }
+      };
     };
-  }, [error]);
 
-  useEffect(() => {
-    if (loading || error) return;
-    const watchdog = window.setInterval(() => {
-      setLoading(true);
-      setRetryKey((k) => k + 1);
-    }, WATCHDOG_INTERVAL_MS);
-    return () => window.clearInterval(watchdog);
-  }, [loading, error]);
+    connect();
+
+    return () => {
+      cancelled = true;
+      if (retryTimeout) clearTimeout(retryTimeout);
+      if (retryInterval) clearInterval(retryInterval);
+      ws?.close();
+    };
+  }, []);
 
   return (
     <Paper
@@ -62,11 +95,8 @@ export default function Camera() {
         <CircularProgress sx={{ position: 'absolute', zIndex: 1 }} color="primary" />
       )}
       <Box
-        component="img"
-        src={streamUrl}
-        key={retryKey}
-        onLoad={() => { setLoading(false); setError(false); }}
-        onError={() => { setLoading(false); setError(true); }}
+        component="canvas"
+        ref={canvasRef}
         sx={{
           maxWidth: '100%',
           maxHeight: '100%',

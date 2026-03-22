@@ -17,6 +17,7 @@ if "%ACTION%"=="" goto usage
 set SSH_OPTS=-o StrictHostKeyChecking=no
 
 if /I "%ACTION%"=="deploy-app" goto deploy-app
+if /I "%ACTION%"=="deploy-debug" goto deploy-debug
 if /I "%ACTION%"=="compose-app" goto compose-app
 if /I "%ACTION%"=="compose-netdata" goto compose-netdata
 if /I "%ACTION%"=="compose-portainer" goto compose-portainer
@@ -32,6 +33,15 @@ ssh %SSH_OPTS% %HOST% "mkdir -p %REMOTE_DIR%"
 scp %SSH_OPTS% "%COMPOSE_FILE%" %HOST%:%REMOTE_DIR%/docker-compose.yml
 scp %SSH_OPTS% "%ENV_FILE%" %HOST%:%REMOTE_DIR%/.env
 ssh %SSH_OPTS% %HOST% "cd %REMOTE_DIR% && docker-compose --env-file .env pull && docker-compose --env-file .env up -d"
+ssh %SSH_OPTS% %HOST% "docker image prune -a -f"
+goto end
+
+:deploy-debug
+docker buildx build --platform linux/arm/v7 --build-arg CONFIGURATION=Debug -t %IMAGE%:%TAG%-debug --push "%ROOT_DIR%"
+ssh %SSH_OPTS% %HOST% "mkdir -p %REMOTE_DIR%"
+scp %SSH_OPTS% "%COMPOSE_FILE%" %HOST%:%REMOTE_DIR%/docker-compose.yml
+scp %SSH_OPTS% "%ENV_FILE%" %HOST%:%REMOTE_DIR%/.env
+ssh %SSH_OPTS% %HOST% "cd %REMOTE_DIR% && docker stop raspberryserver || true && docker rm raspberryserver || true && docker pull %IMAGE%:%TAG%-debug && docker run -d --name raspberryserver --privileged -p 5028:5028 --device /dev/video0:/dev/video0 --device /dev/video1:/dev/video1 --device /dev/gpiomem:/dev/gpiomem -v /sys/class/pwm:/sys/class/pwm:rw -v /sys/class/gpio:/sys/class/gpio:rw --restart unless-stopped --env-file .env %IMAGE%:%TAG%-debug"
 ssh %SSH_OPTS% %HOST% "docker image prune -a -f"
 goto end
 

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Net.WebSockets;
 using System.Text;
 using OpenCvSharp;
 using RaspberryServer.Interfaces;
@@ -16,6 +17,7 @@ public class VideoStreamService(
     private static readonly byte[] CrLfCrLf = "\r\n\r\n"u8.ToArray();
 
     private readonly ConcurrentDictionary<Stream, StreamSubscriber> _subscribers = new();
+    private readonly ConcurrentDictionary<WebSocket, CancellationToken> _wsSubscribers = new();
     private readonly Lock _captureLock = new();
     private Task? _captureTask;
     private CancellationTokenSource? _captureCts;
@@ -33,6 +35,23 @@ public class VideoStreamService(
                      }))
         {
             _subscribers.TryAdd(sub.Stream, sub);
+            StartCaptureLoopIfNeeded();
+            await tcs.Task;
+        }
+    }
+
+    public async Task StreamWebSocketAsync(WebSocket webSocket, CancellationToken cancellationToken = default)
+    {
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        await using (cancellationToken.Register(() =>
+                     {
+                         tcs.TrySetResult();
+                         _wsSubscribers.TryRemove(webSocket, out _);
+                         StopCaptureLoopIfEmpty();
+                     }))
+        {
+            _wsSubscribers.TryAdd(webSocket, cancellationToken);
             StartCaptureLoopIfNeeded();
             await tcs.Task;
         }
@@ -58,7 +77,7 @@ public class VideoStreamService(
 
     private void StopCaptureLoopIfEmpty()
     {
-        if (!_subscribers.IsEmpty)
+        if (!_subscribers.IsEmpty || !_wsSubscribers.IsEmpty)
             return;
         lock (_captureLock)
         {
@@ -85,6 +104,9 @@ public class VideoStreamService(
                 _captureCts?.Dispose();
                 _captureCts = null;
             }
+
+            if (!_subscribers.IsEmpty || !_wsSubscribers.IsEmpty)
+                StartCaptureLoopIfNeeded();
         }
     }
 
@@ -94,7 +116,7 @@ public class VideoStreamService(
 
         while (!stopToken.IsCancellationRequested)
         {
-            if (_subscribers.IsEmpty)
+            if (_subscribers.IsEmpty && _wsSubscribers.IsEmpty)
                 break;
 
             sw.Restart();
@@ -148,6 +170,34 @@ public class VideoStreamService(
             {
                 logger.LogDebug(ex, "Client stream write failed");
                 RemoveSubscriber(sub);
+            }
+        }
+
+        foreach (var (ws, ct) in _wsSubscribers)
+        {
+            if (ct.IsCancellationRequested || ws.State != WebSocketState.Open)
+            {
+                _wsSubscribers.TryRemove(ws, out _);
+                StopCaptureLoopIfEmpty();
+                continue;
+            }
+
+            try
+            {
+                using var sendCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                sendCts.CancelAfter(TimeSpan.FromSeconds(3));
+                await ws.SendAsync(jpeg, WebSocketMessageType.Binary, true, sendCts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                _wsSubscribers.TryRemove(ws, out _);
+                StopCaptureLoopIfEmpty();
+            }
+            catch (Exception ex)
+            {
+                logger.LogDebug(ex, "WebSocket frame send failed");
+                _wsSubscribers.TryRemove(ws, out _);
+                StopCaptureLoopIfEmpty();
             }
         }
     }

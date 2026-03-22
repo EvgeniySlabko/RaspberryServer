@@ -15,8 +15,8 @@ services:
       - ASPNETCORE_URLS=http://*:5028
       - Ngrok__Url=http://ngrok:4040
       - REACT_APP_USE_STATIC_API_URL=false
-      - Camera__DefaultQuality=20
-      - Camera__DefaultFps=20
+      - Camera__DefaultQuality=75
+      - Camera__DefaultFps=30
       - Camera__CameraIndex=0
       - Camera__FrameWidth=640
       - Camera__FrameHeight=480

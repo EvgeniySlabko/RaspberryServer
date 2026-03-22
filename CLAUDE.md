@@ -1,150 +1,156 @@
 # RaspberryServer — Robot Car Control System
 
-Система управления RC машинкой на Raspberry Pi 4 с веб-интерфейсом, видеопотоком и Telegram интеграцией.
+Remote-controlled car management system running on Raspberry Pi 4 with web interface, video streaming, and Telegram integration.
 
-## Архитектура
+## Code Style Guidelines
 
-**Backend:** C# ASP.NET Core в Docker на Raspberry Pi 4 (Linux)
+- **Comments in code:** Only write comments when logic is not self-evident. Avoid unnecessary comments explaining obvious code.
+- **Code language:** All code (variables, functions, comments, strings) must be in English.
+- **Documentation:** This file and all technical documentation in English.
+
+## Architecture
+
+**Backend:** C# ASP.NET Core in Docker on Raspberry Pi 4 (Linux)
 **Frontend:** React + TypeScript + Material UI
-**Hardware:** 4 DC-моторов (2 спереди, 2 сзади), серво-привод для камеры, PWM управление
-**Доступ:** SSH `admin@192.168.0.102` → Docker контейнер на порту 5028
+**Hardware:** 4 DC motors (2 front, 2 rear), servo for camera, PWM control
+**Access:** SSH `admin@192.168.0.102` → Docker container on port 5028
 
-## Основной функционал
+## Core Features
 
-- **Управление машинкой:** движение, поворот, скорость через WebSocket
-- **Видеопоток:** MJPEG с веб-камеры (USB/CSI) в реальном времени
-- **Управление камерой:** сервопривод (±90°) для панорамирования
-- **Системный мониторинг:** температура, тротлинг, апдайм Raspberry Pi
-- **Telegram:** уведомления (публичный URL туннеля отправляется автоматически)
-- **Удаленный доступ:** Cloudflare Tunnel (бесплатный, без настройки домена)
+- **Vehicle control:** movement, rotation, speed via WebSocket
+- **Video stream:** MJPEG from webcam (USB/CSI) in real-time
+- **Camera control:** servo motor (±90°) for pan control
+- **System monitoring:** temperature, throttling, uptime on Raspberry Pi
+- **Telegram:** notifications (tunnel URL sent automatically on startup)
+- **Remote access:** Cloudflare Tunnel (free, no domain setup required)
 
-## Структура проекта
+## Project Structure
 
 ```
-RaspberryServer/           # C# ASP.NET Core сервер
-├── Services/              # Управление моторами, видео, настройками
-├── Models/WebSocket/      # Сообщения управления (Drive, Rotate, Move, SetSpeed)
-├── HostedServices/        # Фоновые сервисы (камера, Cloudflare, тепло)
-└── Program.cs             # Конфигурация, маршруты (/stream/video, /camera/settings)
+RaspberryServer/           # C# ASP.NET Core server
+├── Services/              # Motor control, video, settings
+├── Models/WebSocket/      # Control messages (Drive, Rotate, Move, SetSpeed)
+├── HostedServices/        # Background services (camera, Cloudflare, thermal)
+└── Program.cs             # Configuration, routes (/stream/video, /camera/settings)
 
-client/                    # React приложение
+client/                    # React application
 ├── src/
-│   ├── controller.tsx     # Joystick управление и WebSocket отправка
-│   ├── camera.tsx         # Видеопоток и сервопривод
-│   ├── SettingsPanel.tsx  # Настройки камеры и система мониторинг
-│   └── api/               # REST клиент (cameraSettings, systemHealth)
+│   ├── controller.tsx     # Joystick control and WebSocket messaging
+│   ├── camera.tsx         # Video stream and servo control
+│   ├── SettingsPanel.tsx  # Camera settings and system monitoring
+│   └── api/               # REST client (cameraSettings, systemHealth)
 └── public/index.html
 
 docker-compose.yml         # App, Portainer (9000), Netdata (19999)
-docs/WIRING_4MOTORS_2xL298N.md  # Схема пайки GPIO/PWM
+docs/WIRING_4MOTORS_2xL298N.md  # GPIO/PWM wiring schematic
 ```
 
-## GPIO & PWM конфигурация
+## GPIO & PWM Configuration
 
-**Моторные драйверы: 2× TB6612 (4 DC-мотора)**
+**Motor drivers: 2× TB6612 (4 DC motors)**
 
-**Передние моторы (TB6612 #1):**
-- IN1/IN2: GPIO 16/23 (левый мотор)
-- IN3/IN4: GPIO 24/25 (правый мотор)
+**Front motors (TB6612 #1):**
+- IN1/IN2: GPIO 16/23 (left motor)
+- IN3/IN4: GPIO 24/25 (right motor)
 
-**Задние моторы (TB6612 #2):**
-- IN1/IN2: GPIO 5/6 (левый мотор)
-- IN3/IN4: GPIO 13/19 (правый мотор)
+**Rear motors (TB6612 #2):**
+- IN1/IN2: GPIO 5/6 (left motor)
+- IN3/IN4: GPIO 13/19 (right motor)
 
-**PWM управление (один для обоих драйверов):**
-- Скорость: PWM chip 0, channel 1 @ 1000 Hz
-- Сервопривод: PWM chip 0, channel 0 @ 50 Hz, угол ±90°
+**PWM control (shared for both drivers):**
+- Speed: PWM chip 0, channel 1 @ 1000 Hz
+- Servo: PWM chip 0, channel 0 @ 50 Hz, angle ±90°
 
-Все GPIO контролируются через `/sys/class/pwm` и `/sys/class/gpio` (маунтится в Docker).
+All GPIO controlled via `/sys/class/pwm` and `/sys/class/gpio` (mounted in Docker).
 
-## Запуск
+## Quick Start
 
 ```bash
-# На Raspberry Pi
+# On Raspberry Pi
 docker compose up -d --build
 
-# App доступен на: http://192.168.0.102:5028
+# App available at: http://192.168.0.102:5028
 # Portainer: http://192.168.0.102:9000
 # Netdata: http://192.168.0.102:19999
 ```
 
-**Переменные окружения** (в docker-compose.yml):
-- `Camera__*`: разрешение, FPS, качество
-- `VehicleControl__*`: GPIO пины, скорость, углы серво
-- `Telegram__*`: токен и chat ID (опционально)
-- `Cloudflare__*`: путь и порт (для удаленного доступа)
+**Environment variables** (in docker-compose.yml):
+- `Camera__*`: resolution, FPS, quality
+- `VehicleControl__*`: GPIO pins, speed, servo angles
+- `Telegram__*`: bot token and chat ID (optional)
+- `Cloudflare__*`: path and port (for remote access)
 
-## Главные сервисы
+## Core Services
 
-| Сервис | Роль |
-|--------|------|
-| `VehicleControlService` | Управление GPIO/PWM для моторов и серво |
-| `CaptureService` | Захват видео с камеры |
-| `VideoStreamService` | MJPEG трансляция (`/stream/video`) |
-| `MessageHandlerService` | Парсинг WebSocket команд (Drive, SetSpeed, Rotate) |
-| `CameraSettingsService` | REST API для brightness/contrast/fps |
-| `TelegramMessageService` | Отправка уведомлений |
-| `CloudflareTunnelHostedService` | Удаленный доступ через Cloudflare |
+| Service | Role |
+|---------|------|
+| `VehicleControlService` | GPIO/PWM control for motors and servo |
+| `CaptureService` | Video capture from camera |
+| `VideoStreamService` | MJPEG stream transmission (`/stream/video`) |
+| `MessageHandlerService` | WebSocket message parsing (Drive, SetSpeed, Rotate) |
+| `CameraSettingsService` | REST API for brightness/contrast/fps |
+| `TelegramMessageService` | Notification delivery |
+| `CloudflareTunnelHostedService` | Remote access via Cloudflare |
 
-## Cloudflare Tunnel (удаленный доступ)
+## Cloudflare Tunnel (Remote Access)
 
-**Как работает:**
-1. При старте приложения запускается `cloudflared tunnel --url http://localhost:5028 --no-autoupdate`
-2. Cloudflare автоматически генерирует публичный HTTPS URL (без настройки домена)
-3. URL парсится из вывода процесса и отправляется в Telegram (если включен)
-4. Доступ к приложению из любой сети интернета через этот URL
+**How it works:**
+1. On application startup, `cloudflared tunnel --url http://localhost:5028 --no-autoupdate` launches
+2. Cloudflare automatically generates a public HTTPS URL (no domain setup needed)
+3. URL is parsed from process output and sent to Telegram (if enabled)
+4. Access your app from anywhere on the internet via this URL
 
-**Конфигурация:**
+**Configuration:**
 ```env
 Cloudflare__Enabled=true
-Cloudflare__Path=/usr/local/bin/cloudflared  # путь к бинарнику (устанавливается в setup-raspberry)
-Cloudflare__Port=5028                         # локальный порт приложения
+Cloudflare__Path=/usr/local/bin/cloudflared
+Cloudflare__Port=5028
 ```
 
-**Где найти публичный URL:**
-- В логах контейнера: `docker logs raspberryserver | grep https`
-- В Telegram уведомлении (автоматически при старте)
+**Finding the public URL:**
+- In container logs: `docker logs raspberryserver | grep https`
+- In Telegram notification (automatic on startup)
 
-## WebSocket протокол
+## WebSocket Protocol
 
-Сообщения от клиента:
+Messages from client:
 ```json
 { "type": "Drive", "direction": "Forward", "speed": 50 }
 { "type": "Rotate", "angle": 45 }
 { "type": "SetSpeed", "speed": 75 }
 ```
 
-## Docker ограничения
+## Docker Permissions
 
-- `privileged: true` — доступ к GPIO/PWM
-- `devices`: `/dev/video*` (камера), `/dev/gpiomem`
+- `privileged: true` — GPIO/PWM access
+- `devices`: `/dev/video*` (camera), `/dev/gpiomem`
 - `volumes`: `/sys/class/pwm`, `/sys/class/gpio`
 
-## Скрипты развертывания (Scripts/)
+## Deployment Scripts (Scripts/)
 
-Все скрипты запускаются с Windows и управляют Raspberry Pi через SSH.
+All scripts run on Windows and manage Raspberry Pi via SSH.
 
-| Скрипт | Команда | Описание |
-|--------|---------|---------|
-| `main.bat` | `deploy-app` | Собрать Docker образ (ARM v7), отправить на Pi, запустить контейнер app через docker-compose |
-| | `compose-app` | Только скопировать docker-compose.yml и .env, запустить контейнер app |
-| | `compose-netdata` | Запустить контейнер netdata (мониторинг) |
-| | `compose-portainer` | Запустить контейнер portainer (управление Docker) |
-| | `setup-raspberry` | **Первоначальная настройка Pi:** SSH ключи, Docker, cloudflared, PWM оверлеи, отключениененужных сервисов, перезагрузка |
-| `setup-raspberry.bat` | — | Ярлык для `main.bat setup-raspberry` |
-| `deploy-app.bat` | — | Ярлык для `main.bat deploy-app` |
-| `compose-app.bat` | — | Ярлык для `main.bat compose-app` |
-| `compose-portainer.bat` | — | Ярлык для `main.bat compose-portainer` |
-| `compose-netdata.bat` | — | Ярлык для `main.bat compose-netdata` |
+| Script | Command | Description |
+|--------|---------|-------------|
+| `main.bat` | `deploy-app` | Build Docker image (ARM v7), transfer to Pi, run app container via docker-compose |
+| | `compose-app` | Copy docker-compose.yml and .env, run app container |
+| | `compose-netdata` | Run netdata container (monitoring) |
+| | `compose-portainer` | Run portainer container (Docker management) |
+| | `setup-raspberry` | **Initial Pi setup:** SSH keys, Docker, cloudflared, PWM overlays, disable unnecessary services, reboot |
+| `setup-raspberry.bat` | — | Shortcut for `main.bat setup-raspberry` |
+| `deploy-app.bat` | — | Shortcut for `main.bat deploy-app` |
+| `compose-app.bat` | — | Shortcut for `main.bat compose-app` |
+| `compose-portainer.bat` | — | Shortcut for `main.bat compose-portainer` |
+| `compose-netdata.bat` | — | Shortcut for `main.bat compose-netdata` |
 
-**Параметры:**
+**Parameters:**
 - Host: `admin@192.168.0.102`
 - Remote dir: `/home/admin/raspberry-server`
 - Docker image: `kipelov/raspberry-pi-server:raspberry-server`
 
-## Ссылки
+## Links
 
 - **SSH:** `admin@192.168.0.102`
 - **App port:** 5028
-- **Portainer:** 9000 (управление контейнерами)
-- **Netdata:** 19999 (мониторинг CPU, памяти, температуры)
+- **Portainer:** 9000 (container management)
+- **Netdata:** 19999 (CPU, memory, temperature monitoring)

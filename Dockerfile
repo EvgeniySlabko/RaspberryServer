@@ -15,8 +15,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
 COPY RaspberryServer/ RaspberryServer/
 COPY client/ client/
 
+ARG CONFIGURATION=Release
 WORKDIR /src/RaspberryServer
-RUN dotnet publish -c Release -r linux-arm -o /app/publish
+RUN dotnet publish -c $CONFIGURATION -r linux-arm -o /app/publish
 
 # Ensure OpenCvSharp native lib is in publish output
 RUN mkdir -p /app/publish/runtimes/linux-arm/native && \
@@ -69,5 +70,9 @@ COPY --from=build /app/publish .
 
 # If .NET didn't place the native lib where the loader looks, expose it in /app (loader tries /app/OpenCvSharpExtern.so)
 RUN if [ -f runtimes/linux-arm/native/libOpenCvSharpExtern.so ]; then cp runtimes/linux-arm/native/libOpenCvSharpExtern.so . ; fi
+
+RUN apt-get update && apt-get install -y --no-install-recommends unzip \
+    && curl -sSL https://aka.ms/getvsdbgsh | bash /dev/stdin -v latest -l /vsdbg \
+    && rm -rf /var/lib/apt/lists/*
 
 ENTRYPOINT ["dotnet", "RaspberryServer.dll"]
