@@ -8,7 +8,9 @@ import VideocamIcon from '@mui/icons-material/Videocam';
 import FilterCenterFocusIcon from '@mui/icons-material/FilterCenterFocus';
 import SpeedIcon from '@mui/icons-material/Speed';
 import { config } from './config';
-import type { DriveDirection, DriveMessage, RotateMessage, SetSpeedMessage } from './types/messages';
+import TurnLeftIcon from '@mui/icons-material/TurnLeft';
+import TurnRightIcon from '@mui/icons-material/TurnRight';
+import type { DriveDirection, DriveMessage, RotateMessage, SetSpeedMessage, YawDirection, YawMessage } from './types/messages';
 
 const BTN = 60;
 
@@ -57,6 +59,10 @@ export default function Controller() {
 
   const sendSpeed = useCallback((value: number) => {
     send({ type: 'setSpeed', speed: value } satisfies SetSpeedMessage);
+  }, [send]);
+
+  const sendYaw = useCallback((direction: YawDirection) => {
+    send({ type: 'yaw', direction } satisfies YawMessage);
   }, [send]);
 
   const handleCameraChange = (_: unknown, v: number | number[]) => {
@@ -138,6 +144,32 @@ export default function Controller() {
       <Box sx={{ display: 'flex', gap: 1 }}>
         <IconButton sx={btnSx} {...driveHandlers('left')}><RotateLeftIcon /></IconButton>
         <IconButton sx={btnSx} {...driveHandlers('right')}><RotateRightIcon /></IconButton>
+      </Box>
+    </Box>
+  );
+
+  const yawButtons = (
+    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5 }}>
+      <Typography variant="overline" color="text.disabled" sx={{ letterSpacing: 1.5, fontSize: 10 }}>Yaw</Typography>
+      <Box sx={{ display: 'flex', gap: 1 }}>
+        <IconButton
+          sx={btnSx}
+          onPointerDown={() => sendYaw('left')}
+          onPointerUp={() => sendDrive('stop')}
+          onPointerLeave={() => sendDrive('stop')}
+          onPointerCancel={() => sendDrive('stop')}
+        >
+          <TurnLeftIcon />
+        </IconButton>
+        <IconButton
+          sx={btnSx}
+          onPointerDown={() => sendYaw('right')}
+          onPointerUp={() => sendDrive('stop')}
+          onPointerLeave={() => sendDrive('stop')}
+          onPointerCancel={() => sendDrive('stop')}
+        >
+          <TurnRightIcon />
+        </IconButton>
       </Box>
     </Box>
   );

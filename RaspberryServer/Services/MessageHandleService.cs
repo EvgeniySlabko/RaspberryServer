@@ -24,6 +24,7 @@ public sealed class MessageHandleService(IVehicleControlService vehicle) : IMess
             MessageType.SetSpeed => HandleSetSpeed(JsonSerializer.Deserialize<SetSpeedMessage>(message, JsonOptions)!)!,
             MessageType.SetSteer => Task.CompletedTask,
             MessageType.Drive => HandleDrive(JsonSerializer.Deserialize<DriveMessage>(message, JsonOptions)!),
+            MessageType.Yaw => HandleYaw(JsonSerializer.Deserialize<YawMessage>(message, JsonOptions)!),
             _ => throw new ArgumentOutOfRangeException(nameof(envelope.Type))
         };
         return handle;
@@ -66,6 +67,12 @@ public sealed class MessageHandleService(IVehicleControlService vehicle) : IMess
     private Task HandleSetSpeed(SetSpeedMessage message)
     {
         vehicle.SetSpeed(message.Speed);
+        return Task.CompletedTask;
+    }
+
+    private Task HandleYaw(YawMessage message)
+    {
+        vehicle.Yaw(message.Direction);
         return Task.CompletedTask;
     }
 

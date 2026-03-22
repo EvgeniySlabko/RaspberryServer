@@ -99,6 +99,44 @@ public sealed class VehicleControlService(ILogger<VehicleControlService> logger,
         }
     }
 
+    public void Yaw(YawDirection direction)
+    {
+        lock (_lock)
+        {
+            EnsureInitialized();
+            logger.LogDebug("Yaw: direction={Direction}, speed={Speed}", direction, _driveSpeed);
+
+            WritePwmDutyCycle(_opts.PwmChip, _opts.PwmChannel, _opts.FrequencyHz, _driveSpeed / 100.0);
+
+            if (!_gpioAvailable) return;
+
+            int fl1, fl2, fr1, fr2, rl1, rl2, rr1, rr2;
+            if (direction == YawDirection.Left)
+            {
+                fl1 = 1; fl2 = 0;  // front-left: backward
+                fr1 = 0; fr2 = 1;  // front-right: forward
+                rl1 = 0; rl2 = 1;  // rear-left: forward
+                rr1 = 1; rr2 = 0;  // rear-right: backward
+            }
+            else
+            {
+                fl1 = 0; fl2 = 1;  // front-left: forward
+                fr1 = 1; fr2 = 0;  // front-right: backward
+                rl1 = 1; rl2 = 0;  // rear-left: backward
+                rr1 = 0; rr2 = 1;  // rear-right: forward
+            }
+
+            WriteGpio(GpioGlobal(_opts.GpioFrontIn1), fl1);
+            WriteGpio(GpioGlobal(_opts.GpioFrontIn2), fl2);
+            WriteGpio(GpioGlobal(_opts.GpioFrontIn3), fr1);
+            WriteGpio(GpioGlobal(_opts.GpioFrontIn4), fr2);
+            WriteGpio(GpioGlobal(_opts.GpioRearIn1), rl1);
+            WriteGpio(GpioGlobal(_opts.GpioRearIn2), rl2);
+            WriteGpio(GpioGlobal(_opts.GpioRearIn3), rr1);
+            WriteGpio(GpioGlobal(_opts.GpioRearIn4), rr2);
+        }
+    }
+
     public void SetCameraAngle(int angle)
     {
         lock (_lock)

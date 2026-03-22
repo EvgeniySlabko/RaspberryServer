@@ -10,4 +10,5 @@ public interface IVehicleControlService
     void CenterCamera();
     void MoveCameraRight();
     void MoveCameraLeft();
+    void Yaw(YawDirection direction);
 }
