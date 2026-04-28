@@ -1,3 +1,5 @@
+using System.Device.I2c;
+using Iot.Device.Pwm;
 using Microsoft.Extensions.Options;
 using RaspberryServer.Interfaces;
 using RaspberryServer.Models.Options;
@@ -13,14 +15,15 @@ public sealed class VehicleControlService(ILogger<VehicleControlService> logger,
     private bool _gpioAvailable;
     private int _gpioBase;
     private int _cameraAngle;
+    private int _cameraTilt;
     private int _driveSpeed = 30;
+    private Pca9685? _pca9685;
 
     public void SetSpeed(int speed)
     {
         lock (_lock)
         {
             _driveSpeed = Math.Clamp(speed, 0, 100);
-            logger.LogDebug("SetSpeed: driveSpeed={DriveSpeed}", _driveSpeed);
         }
     }
 
@@ -33,8 +36,6 @@ public sealed class VehicleControlService(ILogger<VehicleControlService> logger,
         { in1 = 1; in2 = 0; }
         else
         { in1 = 0; in2 = 1; }
-
-        logger.LogDebug("ApplyMotorDirections: speed={Speed}, in1={In1}, in2={In2}", speed, in1, in2);
         WriteGpio(GpioGlobal(_opts.GpioFrontIn1), in1);
         WriteGpio(GpioGlobal(_opts.GpioFrontIn2), in2);
         WriteGpio(GpioGlobal(_opts.GpioFrontIn3), in1);
@@ -50,8 +51,6 @@ public sealed class VehicleControlService(ILogger<VehicleControlService> logger,
         lock (_lock)
         {
             EnsureInitialized();
-            logger.LogDebug("Drive: direction={Direction}, speed={Speed}", direction, _driveSpeed);
-
             var dutyCycle = direction == DriveDirection.Stop ? 0.0 : _driveSpeed / 100.0;
             WritePwmDutyCycle(_opts.PwmChip, _opts.PwmChannel, _opts.FrequencyHz, dutyCycle);
 
@@ -104,8 +103,6 @@ public sealed class VehicleControlService(ILogger<VehicleControlService> logger,
         lock (_lock)
         {
             EnsureInitialized();
-            logger.LogDebug("Yaw: direction={Direction}, speed={Speed}", direction, _driveSpeed);
-
             WritePwmDutyCycle(_opts.PwmChip, _opts.PwmChannel, _opts.FrequencyHz, _driveSpeed / 100.0);
 
             if (!_gpioAvailable) return;
@@ -142,8 +139,7 @@ public sealed class VehicleControlService(ILogger<VehicleControlService> logger,
         lock (_lock)
         {
             EnsureInitialized();
-            _cameraAngle = ClampCameraAngle(-angle);
-            logger.LogDebug("SetCameraAngle: angle={Angle}, cameraAngle={CameraAngle}", angle, _cameraAngle);
+            _cameraAngle = ClampCameraAngle(angle);
             ApplyCameraAngle();
         }
     }
@@ -154,7 +150,6 @@ public sealed class VehicleControlService(ILogger<VehicleControlService> logger,
         {
             EnsureInitialized();
             _cameraAngle = 0;
-            logger.LogDebug("CenterCamera");
             ApplyCameraAngle();
         }
     }
@@ -165,7 +160,6 @@ public sealed class VehicleControlService(ILogger<VehicleControlService> logger,
         {
             EnsureInitialized();
             _cameraAngle = ClampCameraAngle(_cameraAngle - _opts.ServoStepDegrees);
-            logger.LogDebug("MoveCameraRight: cameraAngle={CameraAngle}", _cameraAngle);
             ApplyCameraAngle();
         }
     }
@@ -176,8 +170,47 @@ public sealed class VehicleControlService(ILogger<VehicleControlService> logger,
         {
             EnsureInitialized();
             _cameraAngle = ClampCameraAngle(_cameraAngle + _opts.ServoStepDegrees);
-            logger.LogDebug("MoveCameraLeft: cameraAngle={CameraAngle}", _cameraAngle);
             ApplyCameraAngle();
+        }
+    }
+
+    public void SetCameraTilt(int angle)
+    {
+        lock (_lock)
+        {
+            EnsureInitialized();
+            _cameraTilt = ClampTiltAngle(-angle);
+            ApplyCameraTilt();
+        }
+    }
+
+    public void CenterCameraTilt()
+    {
+        lock (_lock)
+        {
+            EnsureInitialized();
+            _cameraTilt = 0;
+            ApplyCameraTilt();
+        }
+    }
+
+    public void MoveCameraUp()
+    {
+        lock (_lock)
+        {
+            EnsureInitialized();
+            _cameraTilt = ClampTiltAngle(_cameraTilt + _opts.ServoStepDegrees);
+            ApplyCameraTilt();
+        }
+    }
+
+    public void MoveCameraDown()
+    {
+        lock (_lock)
+        {
+            EnsureInitialized();
+            _cameraTilt = ClampTiltAngle(_cameraTilt - _opts.ServoStepDegrees);
+            ApplyCameraTilt();
         }
     }
 
@@ -187,7 +220,7 @@ public sealed class VehicleControlService(ILogger<VehicleControlService> logger,
             return;
 
         EnsurePwm(_opts.PwmChip, _opts.PwmChannel, _opts.FrequencyHz);
-        EnsurePwm(_opts.ServoPwmChip, _opts.ServoPwmChannel, _opts.ServoFrequencyHz);
+        InitPca9685();
         _gpioAvailable = EnsureGpioExported(_opts.GpioFrontIn1);
         _gpioAvailable &= EnsureGpioExported(_opts.GpioFrontIn2);
         _gpioAvailable &= EnsureGpioExported(_opts.GpioFrontIn3);
@@ -197,11 +230,23 @@ public sealed class VehicleControlService(ILogger<VehicleControlService> logger,
         _gpioAvailable &= EnsureGpioExported(_opts.GpioRearIn3);
         _gpioAvailable &= EnsureGpioExported(_opts.GpioRearIn4);
         
-        logger.LogDebug("EnsureInitialized: gpioAvailable={GpioAvailable}", _gpioAvailable);
         if (!_gpioAvailable)
-            logger.LogWarning("GPIO not available; motor/steer will not be set");
+            logger.LogWarning("GPIO not available; motors will not work");
 
         _initialized = true;
+    }
+
+    private void InitPca9685()
+    {
+        try
+        {
+            var i2c = I2cDevice.Create(new I2cConnectionSettings(_opts.I2CBusId, _opts.PCA9685Address));
+            _pca9685 = new Pca9685(i2c, pwmFrequency: _opts.ServoFrequencyHz);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "PCA9685 not available; servos will not work");
+        }
     }
 
     private static void EnsurePwm(int chip, int channel, int frequencyHz)
@@ -228,14 +273,25 @@ public sealed class VehicleControlService(ILogger<VehicleControlService> logger,
 
     private void ApplyCameraAngle()
     {
+        if (_pca9685 is null) return;
         var ratio = _cameraAngle / 90.0;
         var dutyCycle = _opts.ServoCenterDutyCycle + ratio * (_opts.ServoMaxDutyCycle - _opts.ServoCenterDutyCycle);
-        logger.LogDebug("ApplyCameraAngle: cameraAngle={CameraAngle}, dutyCycle={DutyCycle}", _cameraAngle, dutyCycle);
-        WritePwmDutyCycle(_opts.ServoPwmChip, _opts.ServoPwmChannel, _opts.ServoFrequencyHz, dutyCycle);
+        _pca9685.SetDutyCycle(_opts.PanServoChannel, dutyCycle);
+    }
+
+    private void ApplyCameraTilt()
+    {
+        if (_pca9685 is null) return;
+        var ratio = _cameraTilt / 90.0;
+        var dutyCycle = _opts.TiltServoCenterDutyCycle + ratio * (_opts.TiltServoMaxDutyCycle - _opts.TiltServoCenterDutyCycle);
+        _pca9685.SetDutyCycle(_opts.TiltServoChannel, dutyCycle);
     }
 
     private int ClampCameraAngle(int angle) =>
         Math.Clamp(angle, _opts.ServoMinAngle, _opts.ServoMaxAngle);
+
+    private int ClampTiltAngle(int angle) =>
+        Math.Clamp(angle, _opts.TiltServoMinAngle, _opts.TiltServoMaxAngle);
 
     private int GpioGlobal(int bcmPin) => _gpioBase + bcmPin;
 

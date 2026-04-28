@@ -25,6 +25,7 @@ public sealed class MessageHandleService(IVehicleControlService vehicle) : IMess
             MessageType.SetSteer => Task.CompletedTask,
             MessageType.Drive => HandleDrive(JsonSerializer.Deserialize<DriveMessage>(message, JsonOptions)!),
             MessageType.Yaw => HandleYaw(JsonSerializer.Deserialize<YawMessage>(message, JsonOptions)!),
+            MessageType.Tilt => HandleTilt(JsonSerializer.Deserialize<CameraTiltMessage>(message, JsonOptions)!),
             _ => throw new ArgumentOutOfRangeException(nameof(envelope.Type))
         };
         return handle;
@@ -73,6 +74,12 @@ public sealed class MessageHandleService(IVehicleControlService vehicle) : IMess
     private Task HandleYaw(YawMessage message)
     {
         vehicle.Yaw(message.Direction);
+        return Task.CompletedTask;
+    }
+
+    private Task HandleTilt(CameraTiltMessage message)
+    {
+        vehicle.SetCameraTilt(message.Angle);
         return Task.CompletedTask;
     }
 

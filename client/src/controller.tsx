@@ -7,10 +7,11 @@ import RotateRightIcon from '@mui/icons-material/RotateRight';
 import VideocamIcon from '@mui/icons-material/Videocam';
 import FilterCenterFocusIcon from '@mui/icons-material/FilterCenterFocus';
 import SpeedIcon from '@mui/icons-material/Speed';
+import HeightIcon from '@mui/icons-material/Height';
 import { config } from './config';
 import TurnLeftIcon from '@mui/icons-material/TurnLeft';
 import TurnRightIcon from '@mui/icons-material/TurnRight';
-import type { DriveDirection, DriveMessage, RotateMessage, SetSpeedMessage, YawDirection, YawMessage } from './types/messages';
+import type { CameraTiltMessage, DriveDirection, DriveMessage, RotateMessage, SetSpeedMessage, YawDirection, YawMessage } from './types/messages';
 
 const BTN = 60;
 
@@ -35,6 +36,7 @@ const btnSx = {
 export default function Controller() {
   const wsRef = useRef<WebSocket | null>(null);
   const [cameraAngle, setCameraAngle] = useState(0);
+  const [cameraTilt, setCameraTilt] = useState(0);
   const [speed, setSpeed] = useState(30);
   const landscape = useMediaQuery('(orientation: landscape)');
 
@@ -65,6 +67,10 @@ export default function Controller() {
     send({ type: 'yaw', direction } satisfies YawMessage);
   }, [send]);
 
+  const sendTilt = useCallback((angle: number) => {
+    send({ type: 'tilt', angle } satisfies CameraTiltMessage);
+  }, [send]);
+
   const handleCameraChange = (_: unknown, v: number | number[]) => {
     const angle = v as number;
     setCameraAngle(angle);
@@ -74,6 +80,17 @@ export default function Controller() {
   const handleCenterCamera = () => {
     setCameraAngle(0);
     sendCamera(0);
+  };
+
+  const handleTiltChange = (_: unknown, v: number | number[]) => {
+    const angle = v as number;
+    setCameraTilt(angle);
+    sendTilt(angle);
+  };
+
+  const handleCenterTilt = () => {
+    setCameraTilt(0);
+    sendTilt(0);
   };
 
   const handleSpeedChange = (_: unknown, v: number | number[]) => {
@@ -105,6 +122,27 @@ export default function Controller() {
         {cameraAngle}°
       </Typography>
       <IconButton size="small" onClick={handleCenterCamera} sx={{ color: 'secondary.main' }}>
+        <FilterCenterFocusIcon fontSize="small" />
+      </IconButton>
+    </Paper>
+  );
+
+  const tiltStrip = (
+    <Paper elevation={1} sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, py: 0.5, borderRadius: 2 }}>
+      <HeightIcon sx={{ color: 'secondary.main', fontSize: 20 }} />
+      <Slider
+        value={cameraTilt}
+        min={-90}
+        max={90}
+        onChange={handleTiltChange}
+        color="secondary"
+        size="small"
+        sx={{ flex: 1, mx: 1 }}
+      />
+      <Typography variant="caption" sx={{ color: 'secondary.main', minWidth: 32, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
+        {cameraTilt}°
+      </Typography>
+      <IconButton size="small" onClick={handleCenterTilt} sx={{ color: 'secondary.main' }}>
         <FilterCenterFocusIcon fontSize="small" />
       </IconButton>
     </Paper>
@@ -178,6 +216,7 @@ export default function Controller() {
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
         {cameraStrip}
+        {tiltStrip}
         {speedStrip}
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 4 }}>
           {driveButtons}
@@ -190,6 +229,7 @@ export default function Controller() {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
       {cameraStrip}
+      {tiltStrip}
       {speedStrip}
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around', py: 1 }}>
         {driveButtons}

@@ -14,7 +14,8 @@
       "EnterPlanMode",
       "ExitPlanMode",
       "AskUserQuestion",
-      "TodoWrite"
+      "TodoWrite",
+      "WebFetch"
     ]
   }
 }

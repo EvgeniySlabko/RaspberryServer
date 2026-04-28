@@ -39,19 +39,27 @@ services:
       - VehicleControl__GpioRearIn4=25
       - VehicleControl__MinSpeed=-100
       - VehicleControl__MaxSpeed=100
-      - VehicleControl__ServoPwmChip=0
-      - VehicleControl__ServoPwmChannel=0
       - VehicleControl__ServoFrequencyHz=50
-      - VehicleControl__ServoMinDutyCycle=0.05
-      - VehicleControl__ServoMaxDutyCycle=0.1
+      - VehicleControl__ServoMinDutyCycle=0.025
+      - VehicleControl__ServoMaxDutyCycle=0.125
       - VehicleControl__ServoCenterDutyCycle=0.075
       - VehicleControl__ServoStepDegrees=5
       - VehicleControl__ServoMinAngle=-90
       - VehicleControl__ServoMaxAngle=90
+      - VehicleControl__I2CBusId=1
+      - VehicleControl__PCA9685Address=64
+      - VehicleControl__PanServoChannel=1
+      - VehicleControl__TiltServoChannel=0
+      - VehicleControl__TiltServoMinDutyCycle=0.025
+      - VehicleControl__TiltServoMaxDutyCycle=0.125
+      - VehicleControl__TiltServoCenterDutyCycle=0.075
+      - VehicleControl__TiltServoMinAngle=-90
+      - VehicleControl__TiltServoMaxAngle=90
     devices:
       - "/dev/video0:/dev/video0"
       - "/dev/video1:/dev/video1"
       - "/dev/gpiomem:/dev/gpiomem"
+      - "/dev/i2c-1:/dev/i2c-1"
     privileged: true
     volumes:
       - "/sys/class/pwm:/sys/class/pwm:rw"

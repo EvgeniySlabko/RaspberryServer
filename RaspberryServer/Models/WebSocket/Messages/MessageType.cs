@@ -7,5 +7,6 @@ public enum MessageType
     SetSpeed,
     SetSteer,
     Drive,
-    Yaw
+    Yaw,
+    Tilt
 }

@@ -1,4 +1,4 @@
-export type MessageType = 'move' | 'rotate' | 'setSpeed' | 'setSteer' | 'drive' | 'yaw';
+export type MessageType = 'move' | 'rotate' | 'setSpeed' | 'setSteer' | 'drive' | 'yaw' | 'tilt';
 
 export type Direction = 'forward' | 'backward' | 'left' | 'right';
 export type DriveDirection = 'stop' | 'forward' | 'backward' | 'left' | 'right';
@@ -39,4 +39,9 @@ export interface YawMessage extends MessageBase {
   direction: YawDirection;
 }
 
-export type ControlMessage = MoveMessage | RotateMessage | SetSpeedMessage | SetSteerMessage | DriveMessage | YawMessage;
+export interface CameraTiltMessage extends MessageBase {
+  type: 'tilt';
+  angle: number;
+}
+
+export type ControlMessage = MoveMessage | RotateMessage | SetSpeedMessage | SetSteerMessage | DriveMessage | YawMessage | CameraTiltMessage;
